@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reports &amp; Audit Logs — CivicVote</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Gujarati:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/main.css" />
+  <link rel="stylesheet" href="./css/dashboard.css" />
+  <link rel="stylesheet" href="./css/print.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="admin-sidebar">
+      <div class="sidebar-brand">
+        <img src="./assets/logo.svg" alt="CivicVote" />
+        <div>
+          <div class="sidebar-brand-title" data-i18n="brand_name">CivicVote</div>
+          <div class="sidebar-brand-role" id="sidebar-role-label">Organization Admin</div>
+        </div>
+      </div>
+      <nav class="sidebar-nav"></nav>
+      <div class="sidebar-footer">
+        <div class="sidebar-user-name" id="sidebar-user-name">—</div>
+        <div class="sidebar-user-email" id="sidebar-user-email">—</div>
+        <button type="button" class="btn btn-secondary btn-sm" id="admin-logout-btn" style="width:100%;" data-i18n="nav_logout">Logout</button>
+      </div>
+    </aside>
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+    <div class="app-main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn" aria-label="Toggle Menu">&#9776;</button>
+          <h1 class="page-heading" data-i18n="nav_reports">Reports &amp; Audit</h1>
+        </div>
+        <div class="topbar-actions">
+          <div id="topbar-org-slot"></div>
+          <div id="lang-switcher-slot"></div>
+        </div>
+      </header>
+
+      <main class="app-content">
+        <div id="setup-banner-slot"></div>
+
+        <div class="print-only-header">
+          <h1 style="margin:0; color:#0F2942;">CivicVote — Institutional Participation &amp; Audit Report</h1>
+          <div id="rep-print-meta" style="font-size:10pt; color:#475569;"></div>
+        </div>
+
+        <div class="toolbar">
+          <div class="toolbar-filters">
+            <select id="rep-election-select" class="form-control" style="min-width:280px;">
+              <option value="">Select Election for Turnout Report...</option>
+            </select>
+          </div>
+          <div class="flex gap-1 flex-wrap">
+            <button type="button" class="btn btn-secondary btn-sm" id="rep-export-turnout-csv">Export Turnout CSV</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="rep-export-audit-csv">Export Audit CSV</button>
+            <button type="button" class="btn btn-primary btn-sm" id="rep-print-pdf">Print / Export PDF</button>
+          </div>
+        </div>
+
+        <div class="card mb-3">
+          <div class="card-header">
+            <h2 class="card-title">Voter Participation Roll (Choices Hidden)</h2>
+            <span class="badge badge-success" id="rep-turnout-summary">—</span>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Member ID</th>
+                  <th>Voter Name</th>
+                  <th>Entitlement Status</th>
+                  <th>Timestamp</th>
+                  <th>Receipt Reference</th>
+                </tr>
+              </thead>
+              <tbody id="rep-turnout-tbody">
+                <tr><td colspan="5" class="text-muted">Select an election to view turnout.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Administrative &amp; Security Audit Trail</h2>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Action</th>
+                  <th>Entity</th>
+                  <th>Actor Role</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody id="rep-audit-tbody">
+                <tr><td colspan="5" class="text-muted">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./js/config.js"></script>
+  <script src="./js/supabase-client.js"></script>
+  <script src="./js/i18n.js"></script>
+  <script src="./js/auth.js"></script>
+  <script src="./js/ui.js"></script>
+  <script src="./js/csv.js"></script>
+  <script src="./js/pages/reports.js"></script>
+</body>
+</html>

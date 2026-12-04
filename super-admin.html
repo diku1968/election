@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Super Admin Dashboard — CivicVote</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Gujarati:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/main.css" />
+  <link rel="stylesheet" href="./css/dashboard.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="admin-sidebar">
+      <div class="sidebar-brand">
+        <img src="./assets/logo.svg" alt="CivicVote" />
+        <div>
+          <div class="sidebar-brand-title" data-i18n="brand_name">CivicVote</div>
+          <div class="sidebar-brand-role" id="sidebar-role-label">Super Administrator</div>
+        </div>
+      </div>
+      <nav class="sidebar-nav"></nav>
+      <div class="sidebar-footer">
+        <div class="sidebar-user-name" id="sidebar-user-name">—</div>
+        <div class="sidebar-user-email" id="sidebar-user-email">—</div>
+        <button type="button" class="btn btn-secondary btn-sm" id="admin-logout-btn" style="width:100%;" data-i18n="nav_logout">Logout</button>
+      </div>
+    </aside>
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+    <div class="app-main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn" aria-label="Toggle Menu">&#9776;</button>
+          <h1 class="page-heading" data-i18n="nav_super_admin">Super Admin</h1>
+        </div>
+        <div class="topbar-actions">
+          <div id="topbar-org-slot"></div>
+          <div id="lang-switcher-slot"></div>
+        </div>
+      </header>
+
+      <main class="app-content">
+        <div id="setup-banner-slot"></div>
+
+        <div class="stats-grid">
+          <div class="stat-card stat-navy">
+            <div class="stat-label">Organizations</div>
+            <div class="stat-value" id="kpi-orgs">—</div>
+            <div class="stat-sub" id="kpi-orgs-sub">— active</div>
+          </div>
+          <div class="stat-card stat-navy">
+            <div class="stat-label">Organization Admins</div>
+            <div class="stat-value" id="kpi-admins">—</div>
+            <div class="stat-sub">Active officers</div>
+          </div>
+          <div class="stat-card stat-success">
+            <div class="stat-label">Elections</div>
+            <div class="stat-value" id="kpi-elections">—</div>
+            <div class="stat-sub" id="kpi-elections-sub">— active</div>
+          </div>
+          <div class="stat-card stat-success">
+            <div class="stat-label">Registered Voters &amp; Ballots</div>
+            <div class="stat-value" id="kpi-voters">—</div>
+            <div class="stat-sub" id="kpi-ballots-sub">— ballots cast</div>
+          </div>
+        </div>
+
+        <div class="card mb-3">
+          <div class="card-header">
+            <h2 class="card-title">Organization Statistics</h2>
+            <a href="./organizations.html" class="btn btn-primary btn-sm">Manage Organizations &amp; Admins</a>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Organization</th>
+                  <th>Type</th>
+                  <th>Status</th>
+                  <th>Admins</th>
+                  <th>Elections</th>
+                  <th>Active Voters</th>
+                  <th>Ballots Cast</th>
+                </tr>
+              </thead>
+              <tbody id="super-orgs-tbody">
+                <tr><td colspan="7" class="text-muted">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Recent Platform Audit Logs</h2>
+            <a href="./reports.html" class="btn btn-secondary btn-sm">Full Audit Log</a>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Action</th>
+                  <th>Entity</th>
+                  <th>Role</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody id="super-audit-tbody">
+                <tr><td colspan="5" class="text-muted">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./js/config.js"></script>
+  <script src="./js/supabase-client.js"></script>
+  <script src="./js/i18n.js"></script>
+  <script src="./js/auth.js"></script>
+  <script src="./js/ui.js"></script>
+  <script src="./js/pages/super-admin.js"></script>
+</body>
+</html>

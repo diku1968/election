@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Organizations Management — CivicVote</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Gujarati:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/main.css" />
+  <link rel="stylesheet" href="./css/dashboard.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="admin-sidebar">
+      <div class="sidebar-brand">
+        <img src="./assets/logo.svg" alt="CivicVote" />
+        <div>
+          <div class="sidebar-brand-title" data-i18n="brand_name">CivicVote</div>
+          <div class="sidebar-brand-role" id="sidebar-role-label">Super Administrator</div>
+        </div>
+      </div>
+      <nav class="sidebar-nav"></nav>
+      <div class="sidebar-footer">
+        <div class="sidebar-user-name" id="sidebar-user-name">—</div>
+        <div class="sidebar-user-email" id="sidebar-user-email">—</div>
+        <button type="button" class="btn btn-secondary btn-sm" id="admin-logout-btn" style="width:100%;" data-i18n="nav_logout">Logout</button>
+      </div>
+    </aside>
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+    <div class="app-main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn" aria-label="Toggle Menu">&#9776;</button>
+          <h1 class="page-heading" data-i18n="nav_organizations">Organizations</h1>
+        </div>
+        <div class="topbar-actions">
+          <div id="topbar-org-slot"></div>
+          <div id="lang-switcher-slot"></div>
+        </div>
+      </header>
+
+      <main class="app-content">
+        <div id="setup-banner-slot"></div>
+
+        <div class="toolbar">
+          <div class="toolbar-filters">
+            <input type="search" id="org-search-input" class="form-control" style="max-width:260px;" placeholder="Search organizations..." />
+          </div>
+          <button type="button" class="btn btn-primary" id="new-org-btn">+ Create Organization</button>
+        </div>
+
+        <div class="card mb-3">
+          <div class="card-header">
+            <h2 class="card-title">Registered Organizations</h2>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Type</th>
+                  <th>Registration No.</th>
+                  <th>Verification Mode</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="orgs-tbody">
+                <tr><td colspan="6" class="text-muted">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Organization Administrators &amp; Invites</h2>
+            <button type="button" class="btn btn-secondary btn-sm" id="assign-admin-btn">+ Assign Organization Admin</button>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Organization</th>
+                  <th>Administrator</th>
+                  <th>Role Title</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="org-admins-tbody">
+                <tr><td colspan="5" class="text-muted">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Organization Create/Edit Modal -->
+  <div class="modal-backdrop hidden" id="org-modal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title" id="org-modal-title">Create Organization</h3>
+        <button type="button" class="modal-close" data-close-modal="org-modal">&times;</button>
+      </div>
+      <form id="org-form">
+        <div class="modal-body">
+          <input type="hidden" id="org-id" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="org-name">Organization Name (English)</label>
+              <input id="org-name" type="text" class="form-control" required />
+            </div>
+            <div class="form-group">
+              <label for="org-name-gu">Organization Name (Gujarati)</label>
+              <input id="org-name-gu" type="text" class="form-control" />
+            </div>
+            <div class="form-group">
+              <label for="org-slug">URL Slug (lowercase, hyphens)</label>
+              <input id="org-slug" type="text" class="form-control" pattern="[a-z0-9-]+" placeholder="e.g. navsari-coop-bank" required />
+            </div>
+            <div class="form-group">
+              <label for="org-type">Organization Type</label>
+              <select id="org-type" class="form-control" required>
+                <option value="cooperative_bank">Cooperative Bank</option>
+                <option value="cooperative_society">Cooperative Society</option>
+                <option value="company">Company</option>
+                <option value="rotary_club">Rotary Club</option>
+                <option value="association">Association</option>
+                <option value="housing_society">Housing Society</option>
+                <option value="general_election">General Election</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="org-reg-no">Registration Number</label>
+              <input id="org-reg-no" type="text" class="form-control" />
+            </div>
+            <div class="form-group">
+              <label for="org-verif-mode">Voter Verification Mode</label>
+              <select id="org-verif-mode" class="form-control">
+                <option value="mobile_match">Member ID + Registered Mobile</option>
+                <option value="mobile_and_pin">Member ID + Mobile + Voter PIN</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="org-email">Contact Email</label>
+              <input id="org-email" type="email" class="form-control" />
+            </div>
+            <div class="form-group">
+              <label for="org-phone">Contact Phone</label>
+              <input id="org-phone" type="text" class="form-control" />
+            </div>
+            <div class="form-group full-width">
+              <label for="org-address">Address</label>
+              <textarea id="org-address" class="form-control"></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="org-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Organization</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Assign Organization Admin Modal -->
+  <div class="modal-backdrop hidden" id="admin-assign-modal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title">Assign Organization Administrator</h3>
+        <button type="button" class="modal-close" data-close-modal="admin-assign-modal">&times;</button>
+      </div>
+      <form id="admin-assign-form">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="assign-org-id">Organization</label>
+            <select id="assign-org-id" class="form-control" required></select>
+          </div>
+          <div class="form-group">
+            <label for="assign-email">Administrator Email</label>
+            <input id="assign-email" type="email" class="form-control" required placeholder="officer@institution.org" />
+            <span class="form-hint">If they have not created an account yet, a pending invite is created and automatically activated when they sign up at login.html.</span>
+          </div>
+          <div class="form-group">
+            <label for="assign-full-name">Full Name</label>
+            <input id="assign-full-name" type="text" class="form-control" />
+          </div>
+          <div class="form-group">
+            <label for="assign-role-title">Designation / Role Title</label>
+            <input id="assign-role-title" type="text" class="form-control" value="Election Officer" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="admin-assign-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Assign Administrator</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./js/config.js"></script>
+  <script src="./js/supabase-client.js"></script>
+  <script src="./js/i18n.js"></script>
+  <script src="./js/auth.js"></script>
+  <script src="./js/ui.js"></script>
+  <script src="./js/pages/organizations.js"></script>
+</body>
+</html>

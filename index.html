@@ -1,0 +1,325 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>CivicVote — Institutional Online Voting Platform</title>
+
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Gujarati:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./css/main.css" />
+</head>
+
+<body>
+
+  <!-- PUBLIC HEADER -->
+  <header class="public-header">
+    <div class="container public-header-inner">
+
+      <a class="brand" href="./index.html">
+        <img src="./assets/logo.svg" alt="CivicVote Logo" />
+
+        <div>
+          <span data-i18n="brand_name">CivicVote</span>
+          <span class="brand-subtitle" data-i18n="brand_subtitle">
+            Institutional E-Voting Platform
+          </span>
+        </div>
+      </a>
+
+      <nav class="public-nav">
+
+        <a href="./index.html"
+           class="nav-link active"
+           data-i18n="nav_home">Home</a>
+
+        <a href="./vote.html"
+           class="nav-link"
+           data-i18n="nav_vote">Cast Vote</a>
+
+        <a href="./results.html"
+           class="nav-link"
+           data-i18n="nav_results">Results</a>
+
+        <a href="./login.html?tab=voter"
+           class="btn btn-primary btn-sm"
+           data-i18n="nav_login">Portal Login</a>
+
+        <div id="lang-switcher-slot"></div>
+
+      </nav>
+    </div>
+  </header>
+
+
+  <main>
+
+    <!-- SETUP BANNER -->
+    <div class="container mt-2" id="setup-banner-slot"></div>
+
+
+    <!-- HERO SECTION -->
+    <section class="hero-section">
+
+      <div class="container hero-grid">
+
+        <div>
+
+          <span class="hero-badge" data-i18n="hero_badge">
+            Secure Multi-Organization E-Voting
+          </span>
+
+          <h1 class="hero-title" data-i18n="hero_title">
+            Secure, Transparent &amp; Anonymous Online Elections for Institutions
+          </h1>
+
+          <p class="hero-desc" data-i18n="hero_desc">
+            Built for Cooperative Banks, Cooperative Societies, Companies,
+            Rotary Clubs, Housing Societies, and Associations with strict
+            organization isolation and anonymous ballots.
+          </p>
+
+          <div class="flex flex-wrap gap-2">
+
+            <a href="./login.html?tab=voter"
+               class="btn btn-success btn-lg btn-mobile-full"
+               data-i18n="hero_cta_vote">
+              Voter Portal (Cast Vote)
+            </a>
+
+            <a href="./login.html?tab=admin"
+               class="btn btn-secondary btn-lg btn-mobile-full"
+               data-i18n="hero_cta_admin">
+              Administrator Login
+            </a>
+
+            <a href="./results.html"
+               class="btn btn-secondary btn-lg btn-mobile-full"
+               data-i18n="hero_cta_results">
+              Published Results
+            </a>
+
+          </div>
+        </div>
+
+
+        <!-- PLATFORM STATUS -->
+        <div class="hero-panel">
+
+          <div class="card-header">
+
+            <h2 class="card-title" data-i18n="hero_panel_title">
+              Platform Live Status
+            </h2>
+
+            <span class="badge badge-success">
+              Firebase Security
+            </span>
+
+          </div>
+
+          <div style="display:grid; gap:0.85rem;">
+
+            <div class="card">
+              <div class="stat-label" data-i18n="stat_active_orgs">
+                Active Organizations
+              </div>
+
+              <div class="stat-value" id="public-stat-orgs">—</div>
+            </div>
+
+            <div class="card">
+              <div class="stat-label" data-i18n="stat_active_elections">
+                Active Elections
+              </div>
+
+              <div class="stat-value" id="public-stat-active">—</div>
+            </div>
+
+            <div class="card">
+              <div class="stat-label" data-i18n="stat_published_results">
+                Published Results
+              </div>
+
+              <div class="stat-value" id="public-stat-published">—</div>
+            </div>
+
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+
+    <!-- FEATURES -->
+    <section class="section">
+
+      <div class="container">
+
+        <h2 class="section-title" data-i18n="features_title">
+          Institutional Security &amp; Governance
+        </h2>
+
+        <p class="section-subtitle" data-i18n="features_subtitle">
+          Built with Firebase Authentication, Firestore Security Rules
+          and anonymous ballot separation.
+        </p>
+
+
+        <div class="grid-3">
+
+          <div class="card">
+            <h3 class="card-title" data-i18n="feat_1_title">
+              Anonymous Ballot Separation
+            </h3>
+
+            <p class="text-secondary mt-1" data-i18n="feat_1_desc">
+              Voter identities and voting entitlements are separated
+              from anonymous ballot records.
+            </p>
+          </div>
+
+
+          <div class="card">
+            <h3 class="card-title" data-i18n="feat_2_title">
+              One-Vote Guarantee
+            </h3>
+
+            <p class="text-secondary mt-1" data-i18n="feat_2_desc">
+              Server-side transactions prevent duplicate voting
+              by eligible members.
+            </p>
+          </div>
+
+
+          <div class="card">
+            <h3 class="card-title" data-i18n="feat_3_title">
+              Multi-Organization Isolation
+            </h3>
+
+            <p class="text-secondary mt-1" data-i18n="feat_3_desc">
+              Each bank, society, or association operates independently
+              with Firestore Security Rules.
+            </p>
+          </div>
+
+
+          <div class="card">
+            <h3 class="card-title" data-i18n="feat_4_title">
+              Hidden Interim Results
+            </h3>
+
+            <p class="text-secondary mt-1" data-i18n="feat_4_desc">
+              Candidate counts remain unavailable until the election
+              is officially closed and results are published.
+            </p>
+          </div>
+
+
+          <div class="card">
+            <h3 class="card-title" data-i18n="feat_5_title">
+              Flexible Election Formats
+            </h3>
+
+            <p class="text-secondary mt-1" data-i18n="feat_5_desc">
+              Supports single-candidate, multi-position,
+              and multi-seat board elections.
+            </p>
+          </div>
+
+
+          <div class="card">
+            <h3 class="card-title" data-i18n="feat_6_title">
+              Audit &amp; Official Reports
+            </h3>
+
+            <p class="text-secondary mt-1" data-i18n="feat_6_desc">
+              Administrative audit logs with CSV
+              and print-ready PDF exports.
+            </p>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ORGANIZATIONS -->
+    <section class="section section-muted">
+
+      <div class="container">
+
+        <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+
+          <div>
+
+            <h2 class="section-title"
+                style="margin-bottom:0.2rem;"
+                data-i18n="nav_organizations">
+              Registered Organizations
+            </h2>
+
+            <p class="text-secondary" style="margin:0;">
+              Select an organization to proceed to voter verification
+              or view published election results.
+            </p>
+
+          </div>
+
+          <a href="./login.html?tab=voter"
+             class="btn btn-primary"
+             data-i18n="hero_cta_vote">
+            Voter Portal
+          </a>
+
+        </div>
+
+
+        <div id="public-orgs-list" class="grid-3">
+
+          <div class="card text-muted" data-i18n="common_loading">
+            Loading...
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+
+  <!-- FOOTER -->
+  <footer class="site-footer">
+
+    <div class="container flex items-center justify-between flex-wrap gap-2">
+
+      <div>
+        CivicVote — Generalized Multi-Organization Online Voting Management System
+      </div>
+
+      <div>
+        HTML5 / CSS3 / Vanilla JavaScript + Firebase
+      </div>
+
+    </div>
+
+  </footer>
+
+
+  <!-- LANGUAGE AND UI SCRIPTS -->
+  <script src="./js/i18n.js"></script>
+  <script src="./js/ui.js"></script>
+
+  <!-- FIREBASE PAGE MODULE -->
+  <script type="module" src="./js/pages/index.js"></script>
+
+</body>
+</html>

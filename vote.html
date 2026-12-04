@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voter Ballot Portal — CivicVote</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Gujarati:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/main.css" />
+  <link rel="stylesheet" href="./css/voting.css" />
+</head>
+<body class="voting-shell">
+  <header class="public-header">
+    <div class="container public-header-inner">
+      <a class="brand" href="./index.html">
+        <img src="./assets/logo.svg" alt="CivicVote Logo" />
+        <div>
+          <span data-i18n="brand_name">CivicVote</span>
+          <span class="brand-subtitle" data-i18n="vote_portal_title">Voter Ballot Portal</span>
+        </div>
+      </a>
+      <nav class="public-nav">
+        <a href="./index.html" class="nav-link" data-i18n="nav_home">Home</a>
+        <a href="./results.html" class="nav-link" data-i18n="nav_results">Results</a>
+        <div id="lang-switcher-slot"></div>
+        <button type="button" class="btn btn-secondary btn-sm hidden" id="voter-logout-btn" data-i18n="nav_logout">Logout</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="voting-container">
+    <div id="setup-banner-slot"></div>
+    <div id="vote-alert-slot"></div>
+
+    <!-- Unauthenticated Prompt -->
+    <section id="voter-unauth-section" class="card-white hidden" style="max-width:560px; margin:2rem auto; text-align:center;">
+      <h2 style="color:var(--navy-900); margin-top:0;" data-i18n="login_tab_voter">Voter Identity Verification Required</h2>
+      <p class="text-secondary">Please verify your Member ID and registered mobile number before accessing eligible ballots.</p>
+      <a href="./login.html?tab=voter" class="btn btn-primary btn-lg" data-i18n="btn_verify_identity">Verify Identity</a>
+    </section>
+
+    <!-- Authenticated Voter Content -->
+    <section id="voter-auth-section" class="hidden">
+      <div class="voter-banner">
+        <div>
+          <div style="font-size:1.15rem; font-weight:700;" id="vb-voter-name">—</div>
+          <div class="voter-banner-meta">
+            <span id="vb-org-name">—</span> &bull; Member ID: <span class="mono" id="vb-member-id">—</span>
+          </div>
+        </div>
+        <span class="badge badge-success">Verified Session</span>
+      </div>
+
+      <!-- View 1: Eligible Elections List -->
+      <div id="view-elections-list">
+        <h2 class="section-title" style="font-size:1.35rem;" data-i18n="vote_eligible_elections">Your Eligible Elections</h2>
+        <div id="eligible-elections-grid" class="grid-3 mt-2"></div>
+      </div>
+
+      <!-- View 2: Active Ballot -->
+      <div id="view-ballot" class="hidden">
+        <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+          <div>
+            <button type="button" class="btn btn-secondary btn-sm mb-1" id="ballot-back-btn">&larr; <span data-i18n="vote_back_elections">Back to Elections</span></button>
+            <h2 style="margin:0.25rem 0 0; color:var(--navy-900);" id="ballot-election-title">—</h2>
+            <p class="text-secondary" id="ballot-election-desc" style="margin:0.25rem 0 0;"></p>
+          </div>
+          <span class="badge badge-info" id="ballot-format-badge">—</span>
+        </div>
+
+        <div id="ballot-positions-container" class="mt-2"></div>
+
+        <div class="ballot-submit-bar">
+          <div>
+            <strong id="ballot-selection-count">0 candidate(s) selected</strong>
+            <div class="text-muted" style="font-size:0.82rem;">Review your choices before final anonymous submission.</div>
+          </div>
+          <button type="button" class="btn btn-success btn-lg" id="ballot-review-btn" data-i18n="vote_review_btn">Review &amp; Submit Ballot</button>
+        </div>
+      </div>
+
+      <!-- View 3: Anonymous Receipt Confirmation (NO candidate choices shown!) -->
+      <div id="view-receipt" class="hidden">
+        <div class="receipt-card">
+          <div class="receipt-icon">&#10003;</div>
+          <h2 style="color:var(--success-700); margin:0 0 0.5rem;" data-i18n="vote_success_title">Vote Successfully Recorded</h2>
+          <p class="text-secondary" data-i18n="vote_success_desc">
+            Your voting entitlement has been marked as consumed. For ballot secrecy, your selected candidate(s) are not displayed or stored with your identity.
+          </p>
+          <div class="card mt-2 mb-2" style="text-align:left;">
+            <div class="stat-label" data-i18n="vote_receipt_label">Verification Receipt Reference</div>
+            <div class="mono" style="font-size:1.15rem; font-weight:700; color:var(--navy-900); margin-top:0.25rem;" id="receipt-hash-val">—</div>
+            <div class="text-muted mt-1" style="font-size:0.82rem;" id="receipt-time-val">—</div>
+          </div>
+          <button type="button" class="btn btn-primary" id="receipt-back-btn" data-i18n="vote_back_elections">Return to My Elections</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Pre-Submission Confirmation Modal -->
+  <div class="modal-backdrop hidden" id="confirm-vote-modal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title" data-i18n="vote_confirm_title">Confirm Anonymous Ballot Submission</h3>
+        <button type="button" class="modal-close" data-close-modal="confirm-vote-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-warning" data-i18n="vote_confirm_warning">
+          Once submitted, your vote is final and cannot be changed. Your choices are recorded anonymously and cannot be linked back to your Member ID.
+        </div>
+        <div id="confirm-selections-summary"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="confirm-vote-modal" data-i18n="common_cancel">Cancel</button>
+        <button type="button" class="btn btn-success" id="confirm-submit-vote-btn" data-i18n="vote_submit_final">Confirm &amp; Submit Secure Vote</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./js/config.js"></script>
+  <script src="./js/supabase-client.js"></script>
+  <script src="./js/i18n.js"></script>
+  <script src="./js/auth.js"></script>
+  <script src="./js/ui.js"></script>
+  <script src="./js/pages/vote.js"></script>
+</body>
+</html>

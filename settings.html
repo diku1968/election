@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Settings — CivicVote</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Gujarati:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/main.css" />
+  <link rel="stylesheet" href="./css/dashboard.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="admin-sidebar">
+      <div class="sidebar-brand">
+        <img src="./assets/logo.svg" alt="CivicVote" />
+        <div>
+          <div class="sidebar-brand-title" data-i18n="brand_name">CivicVote</div>
+          <div class="sidebar-brand-role" id="sidebar-role-label">Administrator</div>
+        </div>
+      </div>
+      <nav class="sidebar-nav"></nav>
+      <div class="sidebar-footer">
+        <div class="sidebar-user-name" id="sidebar-user-name">—</div>
+        <div class="sidebar-user-email" id="sidebar-user-email">—</div>
+        <button type="button" class="btn btn-secondary btn-sm" id="admin-logout-btn" style="width:100%;" data-i18n="nav_logout">Logout</button>
+      </div>
+    </aside>
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+    <div class="app-main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn" aria-label="Toggle Menu">&#9776;</button>
+          <h1 class="page-heading" data-i18n="nav_settings">Settings</h1>
+        </div>
+        <div class="topbar-actions">
+          <div id="topbar-org-slot"></div>
+          <div id="lang-switcher-slot"></div>
+        </div>
+      </header>
+
+      <main class="app-content">
+        <div id="setup-banner-slot"></div>
+
+        <!-- Organization Profile Settings -->
+        <div class="card mb-3" id="org-settings-card">
+          <div class="card-header">
+            <h2 class="card-title">Organization Profile Settings</h2>
+          </div>
+          <form id="org-settings-form">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="set-org-name">Organization Name (English)</label>
+                <input id="set-org-name" type="text" class="form-control" required />
+              </div>
+              <div class="form-group">
+                <label for="set-org-name-gu">Organization Name (Gujarati)</label>
+                <input id="set-org-name-gu" type="text" class="form-control" />
+              </div>
+              <div class="form-group">
+                <label for="set-org-type">Organization Type</label>
+                <select id="set-org-type" class="form-control">
+                  <option value="cooperative_bank">Cooperative Bank</option>
+                  <option value="cooperative_society">Cooperative Society</option>
+                  <option value="company">Company</option>
+                  <option value="rotary_club">Rotary Club</option>
+                  <option value="association">Association</option>
+                  <option value="housing_society">Housing Society</option>
+                  <option value="general_election">General Election</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="set-org-verif">Voter Verification Mode</label>
+                <select id="set-org-verif" class="form-control">
+                  <option value="mobile_match">Member ID + Registered Mobile</option>
+                  <option value="mobile_and_pin">Member ID + Mobile + Voter PIN</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="set-org-reg">Registration Number</label>
+                <input id="set-org-reg" type="text" class="form-control" />
+              </div>
+              <div class="form-group">
+                <label for="set-org-phone">Contact Phone</label>
+                <input id="set-org-phone" type="text" class="form-control" />
+              </div>
+              <div class="form-group">
+                <label for="set-org-email">Contact Email</label>
+                <input id="set-org-email" type="email" class="form-control" />
+              </div>
+              <div class="form-group full-width">
+                <label for="set-org-address">Institutional Address</label>
+                <textarea id="set-org-address" class="form-control"></textarea>
+              </div>
+            </div>
+            <div class="mt-2">
+              <button type="submit" class="btn btn-primary">Save Organization Profile</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Super Admin Platform Settings -->
+        <div class="card mb-3 hidden" id="platform-settings-card">
+          <div class="card-header">
+            <h2 class="card-title">Platform Settings (Super Admin Only)</h2>
+          </div>
+          <form id="platform-settings-form">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="plat-name">Platform Name (English)</label>
+                <input id="plat-name" type="text" class="form-control" required />
+              </div>
+              <div class="form-group">
+                <label for="plat-name-gu">Platform Name (Gujarati)</label>
+                <input id="plat-name-gu" type="text" class="form-control" />
+              </div>
+              <div class="form-group">
+                <label for="plat-lang">Default Platform Language</label>
+                <select id="plat-lang" class="form-control">
+                  <option value="en">English (EN)</option>
+                  <option value="gu">Gujarati (ગુજરાતી)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="plat-ttl">Voter Session Timeout (Minutes)</label>
+                <input id="plat-ttl" type="number" min="5" max="180" class="form-control" required />
+              </div>
+              <div class="form-group">
+                <label for="plat-require-pin">Global Voter PIN Requirement</label>
+                <select id="plat-require-pin" class="form-control">
+                  <option value="false">Per Organization Setting</option>
+                  <option value="true">Enforce PIN Platform-Wide</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="plat-maint">Maintenance Mode</label>
+                <select id="plat-maint" class="form-control">
+                  <option value="false">Disabled (Normal Operation)</option>
+                  <option value="true">Enabled (Pause Voter Portal)</option>
+                </select>
+              </div>
+              <div class="form-group full-width">
+                <label for="plat-email">Platform Support Email</label>
+                <input id="plat-email" type="email" class="form-control" />
+              </div>
+            </div>
+            <div class="mt-2">
+              <button type="submit" class="btn btn-primary">Save Platform Settings</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- My Administrator Profile -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">My Account Profile</h2>
+          </div>
+          <form id="my-profile-form">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="my-full-name">Full Name</label>
+                <input id="my-full-name" type="text" class="form-control" required />
+              </div>
+              <div class="form-group">
+                <label for="my-phone">Phone</label>
+                <input id="my-phone" type="text" class="form-control" />
+              </div>
+            </div>
+            <div class="mt-2">
+              <button type="submit" class="btn btn-secondary">Update My Profile</button>
+            </div>
+          </form>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./js/config.js"></script>
+  <script src="./js/supabase-client.js"></script>
+  <script src="./js/i18n.js"></script>
+  <script src="./js/auth.js"></script>
+  <script src="./js/ui.js"></script>
+  <script src="./js/pages/settings.js"></script>
+</body>
+</html>

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal Login — CivicVote</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Gujarati:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/main.css" />
+</head>
+<body class="auth-page">
+  <header class="public-header">
+    <div class="container public-header-inner">
+      <a class="brand" href="./index.html">
+        <img src="./assets/logo.svg" alt="CivicVote Logo" />
+        <div>
+          <span data-i18n="brand_name">CivicVote</span>
+          <span class="brand-subtitle" data-i18n="brand_subtitle">Institutional E-Voting Platform</span>
+        </div>
+      </a>
+      <nav class="public-nav">
+        <a href="./index.html" class="nav-link" data-i18n="nav_home">Home</a>
+        <a href="./results.html" class="nav-link" data-i18n="nav_results">Results</a>
+        <div id="lang-switcher-slot"></div>
+      </nav>
+    </div>
+  </header>
+
+  <main class="auth-main">
+    <div style="width:100%; max-width:520px;">
+      <div id="setup-banner-slot"></div>
+
+      <div class="auth-card">
+        <div class="auth-tabs" role="tablist">
+          <button type="button" class="auth-tab active" id="tab-btn-voter" data-tab="voter" data-i18n="login_tab_voter">Voter Verification</button>
+          <button type="button" class="auth-tab" id="tab-btn-admin" data-tab="admin" data-i18n="login_tab_admin">Administrator Login</button>
+        </div>
+
+        <div class="auth-body">
+          <div id="login-alert-slot"></div>
+
+          <!-- VOTER VERIFICATION PANEL -->
+          <section id="panel-voter">
+            <form id="voter-step1-form">
+              <h2 class="card-title mb-2" data-i18n="voter_step1_title">Step 1: Identify Member</h2>
+              <div class="form-group">
+                <label for="voter-org-select" data-i18n="select_organization">Select Organization</label>
+                <select id="voter-org-select" class="form-control" required>
+                  <option value="">Loading organizations...</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="voter-member-id" data-i18n="member_id">Member ID</label>
+                <input id="voter-member-id" type="text" class="form-control" data-i18n-placeholder="member_id_placeholder" placeholder="e.g. MEM-1001" required autocomplete="off" />
+              </div>
+              <button type="submit" id="voter-step1-btn" class="btn btn-primary" style="width:100%;" data-i18n="btn_verify_member">Continue to Verification</button>
+            </form>
+
+            <form id="voter-step2-form" class="hidden">
+              <h2 class="card-title mb-1" data-i18n="voter_step2_title">Step 2: Identity Verification</h2>
+              <p class="text-secondary mb-2" id="voter-challenge-summary"></p>
+              <div class="form-group">
+                <label for="voter-mobile" data-i18n="mobile_number">Registered Mobile Number</label>
+                <input id="voter-mobile" type="tel" class="form-control" data-i18n-placeholder="mobile_placeholder" placeholder="Enter registered mobile number" required autocomplete="off" />
+                <span class="form-hint" id="voter-masked-mobile-hint"></span>
+              </div>
+              <div class="form-group hidden" id="voter-pin-group">
+                <label for="voter-pin" data-i18n="verification_pin">Verification PIN</label>
+                <input id="voter-pin" type="password" class="form-control" data-i18n-placeholder="pin_placeholder" placeholder="Enter your voter PIN" autocomplete="off" />
+              </div>
+              <div class="flex gap-1 mt-2">
+                <button type="button" id="voter-back-btn" class="btn btn-secondary" data-i18n="btn_back">Back</button>
+                <button type="submit" id="voter-step2-btn" class="btn btn-success" style="flex:1;" data-i18n="btn_verify_identity">Verify Identity &amp; Enter Voting Portal</button>
+              </div>
+            </form>
+          </section>
+
+          <!-- ADMIN LOGIN / SIGNUP PANEL -->
+          <section id="panel-admin" class="hidden">
+            <form id="admin-auth-form">
+              <h2 class="card-title mb-2" id="admin-form-title" data-i18n="login_tab_admin">Administrator Login</h2>
+              <div class="form-group hidden" id="admin-fullname-group">
+                <label for="admin-fullname" data-i18n="admin_full_name">Full Name</label>
+                <input id="admin-fullname" type="text" class="form-control" placeholder="Full Name" />
+              </div>
+              <div class="form-group">
+                <label for="admin-email" data-i18n="admin_email">Administrator Email</label>
+                <input id="admin-email" type="email" class="form-control" placeholder="officer@institution.org" required />
+              </div>
+              <div class="form-group">
+                <label for="admin-password" data-i18n="admin_password">Password</label>
+                <input id="admin-password" type="password" class="form-control" minlength="8" required />
+              </div>
+              <button type="submit" id="admin-submit-btn" class="btn btn-primary" style="width:100%;" data-i18n="btn_sign_in">Sign In</button>
+              <div class="text-center mt-2">
+                <button type="button" id="toggle-admin-mode-btn" class="btn btn-secondary btn-sm" data-i18n="toggle_to_signup">Invited as Organization Admin? Create password account</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./js/config.js"></script>
+  <script src="./js/supabase-client.js"></script>
+  <script src="./js/i18n.js"></script>
+  <script src="./js/auth.js"></script>
+  <script src="./js/ui.js"></script>
+  <script src="./js/pages/login.js"></script>
+</body>
+</html>

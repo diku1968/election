@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voter Management — CivicVote</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Gujarati:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/main.css" />
+  <link rel="stylesheet" href="./css/dashboard.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="admin-sidebar">
+      <div class="sidebar-brand">
+        <img src="./assets/logo.svg" alt="CivicVote" />
+        <div>
+          <div class="sidebar-brand-title" data-i18n="brand_name">CivicVote</div>
+          <div class="sidebar-brand-role" id="sidebar-role-label">Organization Admin</div>
+        </div>
+      </div>
+      <nav class="sidebar-nav"></nav>
+      <div class="sidebar-footer">
+        <div class="sidebar-user-name" id="sidebar-user-name">—</div>
+        <div class="sidebar-user-email" id="sidebar-user-email">—</div>
+        <button type="button" class="btn btn-secondary btn-sm" id="admin-logout-btn" style="width:100%;" data-i18n="nav_logout">Logout</button>
+      </div>
+    </aside>
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+    <div class="app-main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn" aria-label="Toggle Menu">&#9776;</button>
+          <h1 class="page-heading" data-i18n="nav_voters">Voters</h1>
+        </div>
+        <div class="topbar-actions">
+          <div id="topbar-org-slot"></div>
+          <div id="lang-switcher-slot"></div>
+        </div>
+      </header>
+
+      <main class="app-content">
+        <div id="setup-banner-slot"></div>
+
+        <div class="toolbar">
+          <div class="toolbar-filters">
+            <input type="search" id="voter-search-input" class="form-control" style="max-width:240px;" placeholder="Search Member ID, name, mobile..." />
+            <select id="voter-election-select" class="form-control" style="min-width:240px;">
+              <option value="">All Voters (No Election Filter)</option>
+            </select>
+          </div>
+          <div class="flex gap-1 flex-wrap">
+            <button type="button" class="btn btn-secondary" id="csv-import-btn">Import CSV</button>
+            <button type="button" class="btn btn-secondary hidden" id="assign-all-voters-btn">Assign All Active to Election</button>
+            <button type="button" class="btn btn-primary" id="new-voter-btn">+ Add Voter</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Registered Voters &amp; Election Eligibility</h2>
+            <span class="text-muted" id="voters-count-label" style="font-size:0.85rem;">0 voters</span>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Member ID</th>
+                  <th>Full Name</th>
+                  <th>Registered Mobile</th>
+                  <th>Account Status</th>
+                  <th>Election Eligibility</th>
+                  <th>Ballot Entitlement</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="voters-tbody">
+                <tr><td colspan="7" class="text-muted">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Add/Edit Voter Modal -->
+  <div class="modal-backdrop hidden" id="voter-modal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title" id="voter-modal-title">Add Voter</h3>
+        <button type="button" class="modal-close" data-close-modal="voter-modal">&times;</button>
+      </div>
+      <form id="voter-form">
+        <div class="modal-body">
+          <input type="hidden" id="v-id" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="v-member-id">Member ID</label>
+              <input id="v-member-id" type="text" class="form-control" placeholder="e.g. MEM-1001" required />
+            </div>
+            <div class="form-group">
+              <label for="v-full-name">Full Name</label>
+              <input id="v-full-name" type="text" class="form-control" required />
+            </div>
+            <div class="form-group">
+              <label for="v-mobile">Registered Mobile Number</label>
+              <input id="v-mobile" type="tel" class="form-control" placeholder="10-digit mobile number" required />
+            </div>
+            <div class="form-group">
+              <label for="v-email">Email (Optional)</label>
+              <input id="v-email" type="email" class="form-control" />
+            </div>
+            <div class="form-group">
+              <label for="v-pin">Verification PIN (Optional / Leave blank to keep)</label>
+              <input id="v-pin" type="password" class="form-control" placeholder="4-8 digit PIN" autocomplete="new-password" />
+            </div>
+            <div class="form-group">
+              <label for="v-active">Eligibility Status</label>
+              <select id="v-active" class="form-control">
+                <option value="true">Active</option>
+                <option value="false">Inactive</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="voter-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Voter</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- CSV Import Modal -->
+  <div class="modal-backdrop hidden" id="csv-modal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title">Import Eligible Voters via CSV</h3>
+        <button type="button" class="modal-close" data-close-modal="csv-modal">&times;</button>
+      </div>
+      <form id="csv-import-form">
+        <div class="modal-body">
+          <div class="alert alert-info">
+            <div>
+              Required columns: <span class="mono">member_id, full_name, mobile_number</span>. Optional columns: <span class="mono">email, pin, is_active</span>.
+              <div class="mt-1">
+                <button type="button" class="btn btn-secondary btn-sm" id="download-sample-csv-btn">Download Sample CSV Template</button>
+              </div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="csv-file-input">Choose CSV File</label>
+            <input id="csv-file-input" type="file" class="form-control" accept=".csv,text/csv" required />
+          </div>
+          <div class="form-group">
+            <label for="csv-assign-election">Also Assign Imported Voters to Election (Optional)</label>
+            <select id="csv-assign-election" class="form-control">
+              <option value="">Do not assign to an election yet</option>
+            </select>
+          </div>
+          <div id="csv-preview-box" class="text-secondary" style="font-size:0.86rem;"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="csv-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="csv-submit-btn">Import Voters</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./js/config.js"></script>
+  <script src="./js/supabase-client.js"></script>
+  <script src="./js/i18n.js"></script>
+  <script src="./js/auth.js"></script>
+  <script src="./js/ui.js"></script>
+  <script src="./js/csv.js"></script>
+  <script src="./js/pages/voters.js"></script>
+</body>
+</html>

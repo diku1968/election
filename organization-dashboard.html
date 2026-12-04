@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Organization Dashboard — CivicVote</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Gujarati:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/main.css" />
+  <link rel="stylesheet" href="./css/dashboard.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="admin-sidebar">
+      <div class="sidebar-brand">
+        <img src="./assets/logo.svg" alt="CivicVote" />
+        <div>
+          <div class="sidebar-brand-title" data-i18n="brand_name">CivicVote</div>
+          <div class="sidebar-brand-role" id="sidebar-role-label">Organization Admin</div>
+        </div>
+      </div>
+      <nav class="sidebar-nav"></nav>
+      <div class="sidebar-footer">
+        <div class="sidebar-user-name" id="sidebar-user-name">—</div>
+        <div class="sidebar-user-email" id="sidebar-user-email">—</div>
+        <button type="button" class="btn btn-secondary btn-sm" id="admin-logout-btn" style="width:100%;" data-i18n="nav_logout">Logout</button>
+      </div>
+    </aside>
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+    <div class="app-main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn" aria-label="Toggle Menu">&#9776;</button>
+          <h1 class="page-heading" data-i18n="nav_org_dashboard">Org Dashboard</h1>
+        </div>
+        <div class="topbar-actions">
+          <div id="topbar-org-slot"></div>
+          <div id="lang-switcher-slot"></div>
+        </div>
+      </header>
+
+      <main class="app-content">
+        <div id="setup-banner-slot"></div>
+
+        <div class="card-white mb-3 flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <div class="text-muted" style="font-size:0.82rem; text-transform:uppercase; font-weight:600;">Active Organization</div>
+            <h2 style="margin:0.15rem 0 0; color:var(--navy-900);" id="org-header-name">—</h2>
+            <div class="text-secondary" id="org-header-meta" style="font-size:0.88rem;"></div>
+          </div>
+          <div class="flex gap-1 flex-wrap">
+            <a href="./elections.html" class="btn btn-primary btn-sm">+ Manage Elections</a>
+            <a href="./voters.html" class="btn btn-secondary btn-sm">Import / Manage Voters</a>
+            <a href="./settings.html" class="btn btn-secondary btn-sm">Org Profile</a>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card stat-navy">
+            <div class="stat-label">Total Elections</div>
+            <div class="stat-value" id="org-kpi-elections">—</div>
+            <div class="stat-sub" id="org-kpi-active">— active</div>
+          </div>
+          <div class="stat-card stat-navy">
+            <div class="stat-label">Registered Voters</div>
+            <div class="stat-value" id="org-kpi-voters">—</div>
+            <div class="stat-sub" id="org-kpi-voters-active">— active</div>
+          </div>
+          <div class="stat-card stat-success">
+            <div class="stat-label">Completed Elections</div>
+            <div class="stat-value" id="org-kpi-completed">—</div>
+            <div class="stat-sub">Ready for results</div>
+          </div>
+          <div class="stat-card stat-success">
+            <div class="stat-label">Ballot Privacy</div>
+            <div class="stat-value" style="font-size:1.15rem; padding-top:0.35rem;">Anonymous</div>
+            <div class="stat-sub">Choices hidden until closure</div>
+          </div>
+        </div>
+
+        <div class="card mb-3">
+          <div class="card-header">
+            <h2 class="card-title">Election Participation Statistics</h2>
+            <a href="./elections.html" class="btn btn-secondary btn-sm">View All Elections</a>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Election Title</th>
+                  <th>Format</th>
+                  <th>Status</th>
+                  <th>Window</th>
+                  <th>Eligible Voters</th>
+                  <th>Votes Cast</th>
+                  <th>Turnout %</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="org-elections-tbody">
+                <tr><td colspan="8" class="text-muted">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Recent Organization Audit Logs</h2>
+            <a href="./reports.html" class="btn btn-secondary btn-sm">Full Audit Log</a>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Action</th>
+                  <th>Entity</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody id="org-audit-tbody">
+                <tr><td colspan="4" class="text-muted">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./js/config.js"></script>
+  <script src="./js/supabase-client.js"></script>
+  <script src="./js/i18n.js"></script>
+  <script src="./js/auth.js"></script>
+  <script src="./js/ui.js"></script>
+  <script src="./js/pages/organization-dashboard.js"></script>
+</body>
+</html>
