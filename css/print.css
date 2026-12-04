@@ -1,0 +1,70 @@
+/* ============================================================================
+   CivicVote — Institutional PDF Print Stylesheet
+   File: css/print.css
+   ============================================================================ */
+
+@media print {
+  body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    font-size: 11pt;
+  }
+
+  .sidebar,
+  .topbar,
+  .public-header,
+  .site-footer,
+  .no-print,
+  .lang-switcher,
+  .btn,
+  .toolbar,
+  #toast-container {
+    display: none !important;
+  }
+
+  .app-shell,
+  .app-main,
+  .app-content,
+  .voting-container,
+  .container {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .card,
+  .card-white,
+  .position-block,
+  .stat-card {
+    box-shadow: none !important;
+    border: 1px solid #CBD5E1 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  table.data-table th {
+    background: #0F2942 !important;
+    color: #FFFFFF !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .badge-success,
+  .result-bar-fill {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-only-header {
+    display: block !important;
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid #0F2942;
+  }
+}
+
+.print-only-header {
+  display: none;
+}

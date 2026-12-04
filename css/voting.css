@@ -1,0 +1,210 @@
+/* ============================================================================
+   CivicVote — Mobile-Friendly Secure Voting & Results Interface
+   File: css/voting.css
+   ============================================================================ */
+
+.voting-shell {
+  min-height: 100vh;
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+}
+
+.voting-container {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1.75rem 1.15rem 3rem;
+  flex: 1;
+}
+
+.voter-banner {
+  background: var(--navy-900);
+  color: #FFFFFF;
+  border-radius: var(--radius-md);
+  padding: 1.15rem 1.4rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.voter-banner-meta {
+  font-size: 0.88rem;
+  color: #CBD5E1;
+}
+
+.position-block {
+  background: var(--bg-page);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  padding: 1.35rem;
+  margin-bottom: 1.5rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.position-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-bottom: 0.9rem;
+  margin-bottom: 1.1rem;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.position-title {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--navy-900);
+}
+
+.candidates-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.candidate-ballot-card {
+  position: relative;
+  display: flex;
+  gap: 0.95rem;
+  padding: 1rem;
+  background: var(--bg-surface);
+  border: 2px solid var(--border-light);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+}
+
+.candidate-ballot-card:hover {
+  border-color: var(--navy-700);
+  background: var(--bg-page);
+}
+
+.candidate-ballot-card.selected {
+  border-color: var(--success-700);
+  background: #F0FDF4;
+  box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.14);
+}
+
+.candidate-ballot-photo {
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+}
+
+.candidate-ballot-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.candidate-ballot-name {
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--navy-900);
+  margin-bottom: 0.25rem;
+}
+
+.candidate-ballot-bio {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.candidate-select-indicator {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #FFFFFF;
+  background: #FFFFFF;
+}
+
+.candidate-ballot-card.selected .candidate-select-indicator {
+  background: var(--success-700);
+  border-color: var(--success-700);
+}
+
+.ballot-submit-bar {
+  position: sticky;
+  bottom: 1rem;
+  background: var(--bg-page);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.25rem;
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.receipt-card {
+  background: var(--bg-page);
+  border: 2px solid var(--success-border);
+  border-radius: var(--radius-lg);
+  padding: 2rem;
+  text-align: center;
+  max-width: 600px;
+  margin: 1.5rem auto;
+  box-shadow: var(--shadow-md);
+}
+
+.receipt-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--success-100);
+  color: var(--success-700);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  font-weight: 800;
+  margin-bottom: 1rem;
+}
+
+/* Results Progress Bars */
+.result-bar-track {
+  width: 100%;
+  height: 10px;
+  background: var(--bg-card);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 0.35rem;
+}
+
+.result-bar-fill {
+  height: 100%;
+  background: var(--navy-800);
+  border-radius: 999px;
+}
+
+.result-bar-fill.winner {
+  background: var(--success-700);
+}
+
+@media (max-width: 680px) {
+  .candidates-grid {
+    grid-template-columns: 1fr;
+  }
+  .ballot-submit-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
