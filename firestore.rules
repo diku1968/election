@@ -1,0 +1,150 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasProfile() {
+      return isSignedIn() && exists(/databases/$(database)/documents/profiles/$(request.auth.uid));
+    }
+
+    function userProfile() {
+      return get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data;
+    }
+
+    function isSuperAdmin() {
+      return hasProfile()
+        && userProfile().role == 'super_admin'
+        && userProfile().is_active != false;
+    }
+
+    function isOrgAdmin(orgId) {
+      return hasProfile()
+        && userProfile().role == 'org_admin'
+        && userProfile().is_active != false
+        && (
+          (userProfile().organizationIds is list && orgId in userProfile().organizationIds)
+          || userProfile().organization_id == orgId
+        );
+    }
+
+    function isBootstrapOwner(uid) {
+      return isSignedIn()
+        && request.auth.uid == uid
+        && request.auth.uid == 'wWWVomX2jKbAEsIi4H0nqUWFhaH2';
+    }
+
+    // User Profiles
+    match /profiles/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isSuperAdmin());
+      allow create: if isSuperAdmin()
+        || isBootstrapOwner(uid)
+        || (isSignedIn() && request.auth.uid == uid && request.resource.data.role == 'pending');
+      allow update: if isSuperAdmin()
+        || isBootstrapOwner(uid)
+        || (isSignedIn()
+            && request.auth.uid == uid
+            && request.resource.data.role == resource.data.role
+            && request.resource.data.is_active == resource.data.is_active);
+      allow delete: if isSuperAdmin();
+    }
+
+    // Organizations
+    match /organizations/{orgId} {
+      allow read: if (resource.data.status == 'active' && resource.data.isPublic == true)
+        || isSuperAdmin()
+        || isOrgAdmin(orgId);
+      allow create, delete: if isSuperAdmin();
+      allow update: if isSuperAdmin() || isOrgAdmin(orgId);
+    }
+
+    // Organization Admins & Invites
+    match /organization_admins/{docId} {
+      allow read: if isSuperAdmin()
+        || (isSignedIn() && (resource.data.user_id == request.auth.uid || resource.data.email == request.auth.token.email));
+      allow write: if isSuperAdmin();
+    }
+
+    match /organization_admin_invites/{docId} {
+      allow read: if isSuperAdmin()
+        || (isSignedIn() && resource.data.email == request.auth.token.email);
+      allow create, delete: if isSuperAdmin();
+      allow update: if isSuperAdmin()
+        || (isSignedIn() && resource.data.email == request.auth.token.email);
+    }
+
+    // Elections (readable for voter portal & published results; writable by admins only)
+    match /elections/{electionId} {
+      allow read: if true;
+      allow create: if isSuperAdmin() || isOrgAdmin(request.resource.data.organization_id);
+      allow update, delete: if isSuperAdmin() || isOrgAdmin(resource.data.organization_id);
+    }
+
+    // Positions & Candidates (readable for ballot display; writable by admins only)
+    match /election_positions/{docId} {
+      allow read: if true;
+      allow create: if isSuperAdmin() || isOrgAdmin(request.resource.data.organization_id);
+      allow update, delete: if isSuperAdmin() || isOrgAdmin(resource.data.organization_id);
+    }
+
+    match /candidates/{docId} {
+      allow read: if true;
+      allow create: if isSuperAdmin() || isOrgAdmin(request.resource.data.organization_id);
+      allow update, delete: if isSuperAdmin() || isOrgAdmin(resource.data.organization_id);
+    }
+
+    // Voters & Election Eligibility (readable for two-step verification; writable by admins only)
+    match /voters/{docId} {
+      allow read: if true;
+      allow create: if isSuperAdmin() || isOrgAdmin(request.resource.data.organization_id);
+      allow update, delete: if isSuperAdmin() || isOrgAdmin(resource.data.organization_id);
+    }
+
+    match /election_voters/{docId} {
+      allow read: if true;
+      allow create: if isSuperAdmin() || isOrgAdmin(request.resource.data.organization_id);
+      allow update, delete: if isSuperAdmin() || isOrgAdmin(resource.data.organization_id);
+    }
+
+    // Voting Entitlements (one-time vote marking enforced on update)
+    match /voting_entitlements/{docId} {
+      allow read: if true;
+      allow create: if isSuperAdmin()
+        || isOrgAdmin(request.resource.data.organization_id)
+        || request.resource.data.has_voted == true;
+      allow update: if isSuperAdmin()
+        || isOrgAdmin(resource.data.organization_id)
+        || (resource.data.has_voted != true && request.resource.data.has_voted == true);
+      allow delete: if isSuperAdmin();
+    }
+
+    // Published Election Results
+    match /election_results/{electionId} {
+      allow read: if isSuperAdmin()
+        || (exists(/databases/$(database)/documents/elections/$(electionId))
+            && (get(/databases/$(database)/documents/elections/$(electionId)).data.results_published == true
+                || isOrgAdmin(get(/databases/$(database)/documents/elections/$(electionId)).data.organization_id)));
+      allow write: if isSuperAdmin();
+    }
+
+    // Anonymous Ballots (immutable once cast)
+    match /anonymous_ballots/{ballotId} {
+      allow read: if isSuperAdmin();
+      allow create: if true;
+      allow update, delete: if false;
+    }
+
+    // Audit Logs (immutable)
+    match /audit_logs/{logId} {
+      allow read: if isSuperAdmin() || isOrgAdmin(resource.data.organization_id);
+      allow create: if isSuperAdmin() || isOrgAdmin(request.resource.data.organization_id);
+      allow update, delete: if false;
+    }
+
+    // Platform Settings
+    match /platform_settings/{docId} {
+      allow read, write: if isSuperAdmin();
+    }
+  }
+}

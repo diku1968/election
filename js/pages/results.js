@@ -1,7 +1,19 @@
 /**
  * CivicVote — Official Election Results, Ranking, Winners & Export Controller
  * File: js/pages/results.js
+ * Backend: Firebase Firestore
  */
+import { db } from '../firebase-config.js';
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  updateDoc,
+  where
+} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+
 (function () {
   'use strict';
 
@@ -15,40 +27,56 @@
   }
 
   async function loadElectionsDropdown() {
-    if (!window.SupaClient.isConfigured()) return;
-    const sb = window.SupaClient.requireClient();
     const sel = document.getElementById('results-election-select');
     const urlParams = new URLSearchParams(window.location.search);
     const requestedElection = urlParams.get('election');
     const requestedOrg = urlParams.get('org');
 
     try {
+      const orgSnap = await getDocs(collection(db, 'organizations')).catch(() => ({ docs: [] }));
+      const orgMap = new Map(orgSnap.docs.map((d) => [d.id, d.data()]));
+
       if (adminCtx && (adminCtx.isSuperAdmin || adminCtx.organizations.length > 0)) {
         document.getElementById('nav-back-admin-link').classList.remove('hidden');
         document.getElementById('nav-login-link').classList.add('hidden');
 
-        let query = sb
-          .from('elections')
-          .select('*, organizations(name, name_gu)')
-          .order('end_at', { ascending: false });
+        const elQuery =
+          !adminCtx.isSuperAdmin && adminCtx.activeOrgId
+            ? query(collection(db, 'elections'), where('organization_id', '==', adminCtx.activeOrgId))
+            : collection(db, 'elections');
 
-        if (!adminCtx.isSuperAdmin && adminCtx.activeOrgId) {
-          query = query.eq('organization_id', adminCtx.activeOrgId);
-        }
-
-        const { data, error } = await query;
-        if (error) throw error;
-        availableElections = (data || []).map((e) => ({
-          ...e,
-          organization_name: e.organizations?.name || '',
-          organization_name_gu: e.organizations?.name_gu || ''
-        }));
+        const snap = await getDocs(elQuery);
+        availableElections = snap.docs
+          .map((d) => {
+            const e = { id: d.id, ...d.data() };
+            const org = orgMap.get(e.organization_id);
+            return {
+              ...e,
+              organization_name: org?.name || '',
+              organization_name_gu: org?.name_gu || ''
+            };
+          })
+          .sort((a, b) => (b.end_at || '').localeCompare(a.end_at || ''));
       } else {
-        const { data, error } = await sb.rpc('get_published_elections', {
-          p_org_id: requestedOrg || null
-        });
-        if (error) throw error;
-        availableElections = data || [];
+        const filters = [
+          where('status', '==', 'completed'),
+          where('results_published', '==', true)
+        ];
+        if (requestedOrg) {
+          filters.push(where('organization_id', '==', requestedOrg));
+        }
+        const snap = await getDocs(query(collection(db, 'elections'), ...filters));
+        availableElections = snap.docs
+          .map((d) => {
+            const e = { id: d.id, ...d.data() };
+            const org = orgMap.get(e.organization_id);
+            return {
+              ...e,
+              organization_name: org?.name || '',
+              organization_name_gu: org?.name_gu || ''
+            };
+          })
+          .sort((a, b) => (b.end_at || '').localeCompare(a.end_at || ''));
       }
 
       if (availableElections.length === 0) {
@@ -58,30 +86,31 @@
         return;
       }
 
-      const defaultId = requestedElection && availableElections.some((e) => e.id === requestedElection)
-        ? requestedElection
-        : availableElections[0].id;
+      const defaultId =
+        requestedElection && availableElections.some((e) => e.id === requestedElection)
+          ? requestedElection
+          : availableElections[0].id;
 
       sel.innerHTML = availableElections
         .map((e) => {
           const title = window.I18n.localizeField(e, 'title');
-          const orgName = window.I18n.getLang() === 'gu' && e.organization_name_gu
-            ? e.organization_name_gu
-            : e.organization_name;
+          const orgName =
+            window.I18n.getLang() === 'gu' && e.organization_name_gu
+              ? e.organization_name_gu
+              : e.organization_name;
           return `<option value="${window.UI.esc(e.id)}" ${e.id === defaultId ? 'selected' : ''}>${window.UI.esc(orgName)} — ${window.UI.esc(title)} (${window.UI.esc(e.status)})</option>`;
         })
         .join('');
 
       await loadElectionResults(defaultId);
     } catch (err) {
-      showResultsAlert(window.SupaClient.formatError(err), 'danger');
+      showResultsAlert(window.UI.formatError(err), 'danger');
     }
   }
 
   async function loadElectionResults(electionId) {
     if (!electionId) return;
     showResultsAlert('');
-    const sb = window.SupaClient.requireClient();
     const contentEl = document.getElementById('results-content');
     const csvBtn = document.getElementById('export-csv-btn');
     const pdfBtn = document.getElementById('export-pdf-btn');
@@ -92,16 +121,49 @@
     pubBtn.classList.add('hidden');
 
     try {
-      const { data, error } = await sb.rpc('get_election_results', { p_election_id: electionId });
-      if (error) throw error;
+      const elSnap = await getDoc(doc(db, 'elections', electionId));
+      if (!elSnap.exists()) {
+        throw new Error('Election not found.');
+      }
 
-      currentResults = data;
+      const elData = { id: elSnap.id, ...elSnap.data() };
+      if (elData.status !== 'completed') {
+        throw new Error('RESULTS_HIDDEN_UNTIL_CLOSED');
+      }
+
+      const canManage =
+        adminCtx &&
+        (adminCtx.isSuperAdmin ||
+          adminCtx.organizations.some((o) => o.id === elData.organization_id));
+
+      if (!elData.results_published && !canManage) {
+        throw new Error('RESULTS_NOT_PUBLISHED');
+      }
+
+      const [resSnap, orgSnap] = await Promise.all([
+        getDoc(doc(db, 'election_results', electionId)),
+        elData.organization_id ? getDoc(doc(db, 'organizations', elData.organization_id)) : Promise.resolve(null)
+      ]);
+
+      const orgData = orgSnap && orgSnap.exists() ? orgSnap.data() : {};
+      const resultPayload = resSnap.exists() ? resSnap.data() : null;
+      const summary = resultPayload?.summary || {
+        total_eligible_voters: 0,
+        total_votes_cast: 0,
+        voting_percentage: 0
+      };
+      const positions = resultPayload?.positions || [];
+
+      const el = {
+        ...elData,
+        organization_name: orgData.name || '',
+        organization_name_gu: orgData.name_gu || ''
+      };
+
+      currentResults = { election: el, summary, positions };
       contentEl.classList.remove('hidden');
       csvBtn.classList.remove('hidden');
       pdfBtn.classList.remove('hidden');
-
-      const el = data.election;
-      const sum = data.summary;
 
       document.getElementById('res-org-name').textContent =
         window.I18n.getLang() === 'gu' && el.organization_name_gu ? el.organization_name_gu : el.organization_name;
@@ -114,10 +176,7 @@
       pubBadge.className = `badge ${el.results_published ? 'badge-success' : 'badge-warning'}`;
       pubBadge.textContent = el.results_published ? 'Published Officially' : 'Closed (Internal Draft)';
 
-      const canPublish = adminCtx && (
-        adminCtx.isSuperAdmin || adminCtx.organizations.some((o) => o.id === el.organization_id)
-      );
-      if (canPublish) {
+      if (canManage) {
         pubBtn.classList.remove('hidden');
         pubBtn.textContent = el.results_published
           ? window.I18n.t('results_unpublish_btn')
@@ -125,13 +184,11 @@
         pubBtn.className = `btn btn-sm ${el.results_published ? 'btn-secondary' : 'btn-success'}`;
       }
 
-      document.getElementById('res-eligible').textContent = sum.total_eligible_voters;
-      document.getElementById('res-votes-cast').textContent = sum.total_votes_cast;
-      document.getElementById('res-turnout').textContent = `${sum.voting_percentage}%`;
+      document.getElementById('res-eligible').textContent = summary.total_eligible_voters;
+      document.getElementById('res-votes-cast').textContent = summary.total_votes_cast;
+      document.getElementById('res-turnout').textContent = `${summary.voting_percentage}%`;
 
       const posContainer = document.getElementById('res-positions-container');
-      const positions = data.positions || [];
-
       posContainer.innerHTML = positions
         .map((pos) => {
           const posTitle = window.I18n.localizeField(pos, 'title');
@@ -196,7 +253,7 @@
     } catch (err) {
       contentEl.classList.add('hidden');
       currentResults = null;
-      showResultsAlert(window.SupaClient.formatError(err), 'warning');
+      showResultsAlert(window.UI.formatError(err), 'warning');
     }
   }
 
@@ -249,18 +306,16 @@
     if (!currentResults) return;
     const el = currentResults.election;
     const nextPublish = !el.results_published;
-    const sb = window.SupaClient.requireClient();
 
     try {
-      const { error } = await sb.rpc('publish_election_results', {
-        p_election_id: el.id,
-        p_publish: nextPublish
+      await updateDoc(doc(db, 'elections', el.id), {
+        results_published: nextPublish,
+        published_at: nextPublish ? new Date().toISOString() : null
       });
-      if (error) throw error;
       window.UI.toast(nextPublish ? 'Official results published!' : 'Results unpublished.', 'success');
       await loadElectionResults(el.id);
     } catch (err) {
-      window.UI.toast(window.SupaClient.formatError(err), 'error');
+      window.UI.toast(window.UI.formatError(err), 'error');
     }
   }
 
@@ -268,8 +323,6 @@
     window.I18n.renderSwitcher('lang-switcher-slot');
     window.I18n.applyTranslations();
     window.UI.renderSetupBanner('setup-banner-slot');
-
-    if (!window.SupaClient.isConfigured()) return;
 
     adminCtx = await window.Auth.getAdminContext();
     await loadElectionsDropdown();

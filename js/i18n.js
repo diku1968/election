@@ -37,13 +37,13 @@
       stat_published_results: 'Published Results',
 
       features_title: 'Institutional Security & Governance',
-      features_subtitle: 'Engineered with PostgreSQL Row Level Security and strict ballot anonymity.',
+      features_subtitle: 'Built with Firebase Authentication, Firestore Security Rules, and strict ballot anonymity.',
       feat_1_title: 'Anonymous Ballot Separation',
       feat_1_desc: 'Voter identities and voting entitlements are structurally separated from anonymous ballot records.',
       feat_2_title: 'Atomic One-Vote Guarantee',
-      feat_2_desc: 'Database transactions and unique constraints guarantee each eligible member can vote only once.',
+      feat_2_desc: 'Server-side transactions and unique constraints guarantee each eligible member can vote only once.',
       feat_3_title: 'Multi-Organization Isolation',
-      feat_3_desc: 'Each bank, society, or association operates independently with strict Row Level Security.',
+      feat_3_desc: 'Each bank, society, or association operates independently with Firestore Security Rules.',
       feat_4_title: 'Hidden Interim Tallies',
       feat_4_desc: 'Candidate counts remain locked on the server until the election is officially closed.',
       feat_5_title: 'Flexible Election Formats',
@@ -51,8 +51,8 @@
       feat_6_title: 'Audit & Official Reports',
       feat_6_desc: 'Immutable administrative audit logs with instant CSV and print-ready PDF exports.',
 
-      setup_warning_title: 'Supabase Configuration Required',
-      setup_warning_body: 'Supabase credentials are not configured yet. Update js/config.js with your Supabase Project URL and Anon Key, and execute the SQL scripts in sql/ before using live features.',
+      setup_warning_title: 'Backend Configuration Notice',
+      setup_warning_body: 'Configure Firebase Authentication and Firestore collections in js/firebase-config.js before using live features.',
 
       login_title: 'Portal Authentication',
       login_tab_voter: 'Voter Verification',
@@ -170,7 +170,7 @@
       stat_published_results: 'જાહેર થયેલ પરિણામો',
 
       features_title: 'સંસ્થાકીય સુરક્ષા અને સંચાલન',
-      features_subtitle: 'PostgreSQL Row Level Security અને સંપૂર્ણ મત ગુપ્તતા સાથે નિર્મિત.',
+      features_subtitle: 'Firebase Authentication, Firestore Security Rules અને સંપૂર્ણ મત ગુપ્તતા સાથે નિર્મિત.',
       feat_1_title: 'ગુપ્ત મતપત્ર અલગતા',
       feat_1_desc: 'મતદારની ઓળખ અને મતદાનનો અધિકાર ગુપ્ત મતપત્રના રેકોર્ડથી સંપૂર્ણપણે અલગ રાખવામાં આવે છે.',
       feat_2_title: 'એક મતદાનની અતૂટ ખાતરી',
@@ -184,8 +184,8 @@
       feat_6_title: 'ઓડિટ અને સત્તાવાર રિપોર્ટ્સ',
       feat_6_desc: 'અપરિવર્તનશીલ ઓડિટ લોગ અને CSV તથા પ્રિન્ટ-તૈયાર PDF રિપોર્ટ નિકાસ.',
 
-      setup_warning_title: 'Supabase રૂપરેખાંકન જરૂરી છે',
-      setup_warning_body: 'Supabase વિગતો હજુ સેટ કરેલ નથી. લાઈવ ઉપયોગ પહેલાં js/config.js માં Project URL અને Anon Key ઉમેરો અને sql/ ફોલ્ડરની SQL સ્ક્રિપ્ટ ચલાવો.',
+      setup_warning_title: 'બેકએન્ડ રૂપરેખાંકન સૂચના',
+      setup_warning_body: 'લાઈવ ઉપયોગ પહેલાં js/firebase-config.js માં Firebase Authentication અને Firestore સેટઅપ ચકાસો.',
 
       login_title: 'પોર્ટલ ઓળખ ચકાસણી',
       login_tab_voter: 'મતદાર ચકાસણી',

@@ -1,7 +1,20 @@
 /**
  * CivicVote — Elections & Positions Management Controller
  * File: js/pages/elections.js
+ * Backend: Firebase Firestore
  */
+import { db } from '../firebase-config.js';
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  query,
+  updateDoc,
+  where
+} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+
 (function () {
   'use strict';
 
@@ -12,18 +25,23 @@
 
   async function loadElections() {
     if (!ctxRef?.activeOrgId) return;
-    const sb = window.SupaClient.requireClient();
     const statusFilter = document.getElementById('filter-election-status').value;
 
     try {
-      const { data, error } = await sb
-        .from('elections')
-        .select('*, election_positions(id)')
-        .eq('organization_id', ctxRef.activeOrgId)
-        .order('created_at', { ascending: false });
-      if (error) throw error;
+      const [elSnap, posSnap] = await Promise.all([
+        getDocs(query(collection(db, 'elections'), where('organization_id', '==', ctxRef.activeOrgId))),
+        getDocs(query(collection(db, 'election_positions'), where('organization_id', '==', ctxRef.activeOrgId)))
+      ]);
 
-      electionsList = data || [];
+      const allPos = posSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      electionsList = elSnap.docs
+        .map((d) => {
+          const data = { id: d.id, ...d.data() };
+          data.election_positions = allPos.filter((p) => p.election_id === d.id);
+          return data;
+        })
+        .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+
       const filtered = electionsList.filter((el) => !statusFilter || el.status === statusFilter);
       const tbody = document.getElementById('elections-tbody');
 
@@ -68,7 +86,7 @@
         document.getElementById('positions-panel').classList.add('hidden');
       }
     } catch (err) {
-      window.UI.toast(window.SupaClient.formatError(err), 'error');
+      window.UI.toast(window.UI.formatError(err), 'error');
     }
   }
 
@@ -77,44 +95,43 @@
     const election = electionsList.find((e) => e.id === electionId);
     if (!election) return;
 
-    const sb = window.SupaClient.requireClient();
-    const { data, error } = await sb
-      .from('election_positions')
-      .select('*')
-      .eq('election_id', electionId)
-      .order('display_order', { ascending: true });
-    if (error) {
-      window.UI.toast(window.SupaClient.formatError(error), 'error');
-      return;
+    try {
+      const snap = await getDocs(
+        query(collection(db, 'election_positions'), where('election_id', '==', electionId))
+      );
+      positionsList = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (a.display_order || 0) - (b.display_order || 0));
+
+      document.getElementById('positions-panel').classList.remove('hidden');
+      document.getElementById('positions-panel-title').textContent = `Positions — ${election.title}`;
+      document.getElementById('add-position-btn').disabled = election.status === 'completed';
+
+      const tbody = document.getElementById('positions-tbody');
+      if (positionsList.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-muted">No positions defined yet. Add at least one position before adding candidates.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = positionsList
+        .map((p) => `
+          <tr>
+            <td>${p.display_order}</td>
+            <td><strong>${window.UI.esc(window.I18n.localizeField(p, 'title'))}</strong></td>
+            <td><span class="badge badge-info">${p.max_seats} seat(s)</span></td>
+            <td>${window.UI.esc(p.description || '—')}</td>
+            <td>
+              <div class="flex gap-1">
+                <button type="button" class="btn btn-secondary btn-sm" data-edit-pos="${window.UI.esc(p.id)}" ${election.status === 'completed' ? 'disabled' : ''}>Edit</button>
+                <button type="button" class="btn btn-outline-danger btn-sm" data-del-pos="${window.UI.esc(p.id)}" ${election.status !== 'draft' && election.status !== 'scheduled' ? 'disabled' : ''}>Delete</button>
+              </div>
+            </td>
+          </tr>
+        `)
+        .join('');
+    } catch (err) {
+      window.UI.toast(window.UI.formatError(err), 'error');
     }
-
-    positionsList = data || [];
-    document.getElementById('positions-panel').classList.remove('hidden');
-    document.getElementById('positions-panel-title').textContent = `Positions — ${election.title}`;
-    document.getElementById('add-position-btn').disabled = election.status === 'completed';
-
-    const tbody = document.getElementById('positions-tbody');
-    if (positionsList.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" class="text-muted">No positions defined yet. Add at least one position before adding candidates.</td></tr>';
-      return;
-    }
-
-    tbody.innerHTML = positionsList
-      .map((p) => `
-        <tr>
-          <td>${p.display_order}</td>
-          <td><strong>${window.UI.esc(window.I18n.localizeField(p, 'title'))}</strong></td>
-          <td><span class="badge badge-info">${p.max_seats} seat(s)</span></td>
-          <td>${window.UI.esc(p.description || '—')}</td>
-          <td>
-            <div class="flex gap-1">
-              <button type="button" class="btn btn-secondary btn-sm" data-edit-pos="${window.UI.esc(p.id)}" ${election.status === 'completed' ? 'disabled' : ''}>Edit</button>
-              <button type="button" class="btn btn-outline-danger btn-sm" data-del-pos="${window.UI.esc(p.id)}" ${election.status !== 'draft' && election.status !== 'scheduled' ? 'disabled' : ''}>Delete</button>
-            </div>
-          </td>
-        </tr>
-      `)
-      .join('');
   }
 
   function openElectionModal(el = null) {
@@ -136,7 +153,6 @@
 
   async function saveElection(e) {
     e.preventDefault();
-    const sb = window.SupaClient.requireClient();
     const id = document.getElementById('el-id').value;
     const startVal = document.getElementById('el-start').value;
     const endVal = document.getElementById('el-end').value;
@@ -157,39 +173,26 @@
       start_at: startIso,
       end_at: endIso,
       description: document.getElementById('el-desc').value.trim() || null,
-      description_gu: document.getElementById('el-desc-gu').value.trim() || null
+      description_gu: document.getElementById('el-desc-gu').value.trim() || null,
+      updated_at: new Date().toISOString()
     };
 
     try {
       if (id) {
-        const { error } = await sb.from('elections').update(payload).eq('id', id);
-        if (error) throw error;
-        await sb.rpc('write_audit_log', {
-          p_org_id: ctxRef.activeOrgId,
-          p_action: 'ELECTION_UPDATED',
-          p_entity_type: 'elections',
-          p_entity_id: id,
-          p_details: { title: payload.title, status: payload.status }
-        });
+        await updateDoc(doc(db, 'elections', id), payload);
         window.UI.toast('Election updated.', 'success');
       } else {
-        payload.created_by = ctxRef.user.id;
-        const { data: created, error } = await sb.from('elections').insert(payload).select().single();
-        if (error) throw error;
-        await sb.rpc('write_audit_log', {
-          p_org_id: ctxRef.activeOrgId,
-          p_action: 'ELECTION_CREATED',
-          p_entity_type: 'elections',
-          p_entity_id: created.id,
-          p_details: { title: payload.title }
-        });
+        payload.created_by = ctxRef.user.uid;
+        payload.created_at = new Date().toISOString();
+        payload.results_published = false;
+        const created = await addDoc(collection(db, 'elections'), payload);
         selectedElectionId = created.id;
         window.UI.toast('Election created. Now add voting positions below.', 'success');
       }
       window.UI.closeModal('election-modal');
       await loadElections();
     } catch (err) {
-      window.UI.toast(window.SupaClient.formatError(err), 'error');
+      window.UI.toast(window.UI.formatError(err), 'error');
     }
   }
 
@@ -209,7 +212,6 @@
   async function savePosition(e) {
     e.preventDefault();
     if (!selectedElectionId) return;
-    const sb = window.SupaClient.requireClient();
     const id = document.getElementById('pos-id').value;
     const payload = {
       election_id: selectedElectionId,
@@ -223,18 +225,16 @@
 
     try {
       if (id) {
-        const { error } = await sb.from('election_positions').update(payload).eq('id', id);
-        if (error) throw error;
+        await updateDoc(doc(db, 'election_positions', id), payload);
         window.UI.toast('Position updated.', 'success');
       } else {
-        const { error } = await sb.from('election_positions').insert(payload);
-        if (error) throw error;
+        await addDoc(collection(db, 'election_positions'), payload);
         window.UI.toast('Position added.', 'success');
       }
       window.UI.closeModal('position-modal');
       await loadElections();
     } catch (err) {
-      window.UI.toast(window.SupaClient.formatError(err), 'error');
+      window.UI.toast(window.UI.formatError(err), 'error');
     }
   }
 
@@ -259,7 +259,6 @@
     document.getElementById('filter-election-status').addEventListener('change', loadElections);
 
     document.getElementById('elections-tbody').addEventListener('click', async (e) => {
-      const sb = window.SupaClient.requireClient();
       const managePosId = e.target.dataset.managePositions;
       if (managePosId) return loadPositions(managePosId);
 
@@ -274,12 +273,14 @@
       if (closeId) {
         if (!confirm('Close this election now? Voting will stop immediately and results can then be tallied and published.')) return;
         try {
-          const { error } = await sb.rpc('close_election', { p_election_id: closeId });
-          if (error) throw error;
+          await updateDoc(doc(db, 'elections', closeId), {
+            status: 'completed',
+            closed_at: new Date().toISOString()
+          });
           window.UI.toast('Election closed successfully.', 'success');
           await loadElections();
         } catch (err) {
-          window.UI.toast(window.SupaClient.formatError(err), 'error');
+          window.UI.toast(window.UI.formatError(err), 'error');
         }
         return;
       }
@@ -288,18 +289,16 @@
       if (delId) {
         if (!confirm('Delete this draft election permanently?')) return;
         try {
-          const { error } = await sb.from('elections').delete().eq('id', delId);
-          if (error) throw error;
+          await deleteDoc(doc(db, 'elections', delId));
           window.UI.toast('Draft election deleted.', 'success');
           await loadElections();
         } catch (err) {
-          window.UI.toast(window.SupaClient.formatError(err), 'error');
+          window.UI.toast(window.UI.formatError(err), 'error');
         }
       }
     });
 
     document.getElementById('positions-tbody').addEventListener('click', async (e) => {
-      const sb = window.SupaClient.requireClient();
       const editPos = e.target.dataset.editPos;
       if (editPos) {
         const pos = positionsList.find((p) => p.id === editPos);
@@ -309,10 +308,13 @@
       const delPos = e.target.dataset.delPos;
       if (delPos) {
         if (!confirm('Delete this position and its candidates?')) return;
-        const { error } = await sb.from('election_positions').delete().eq('id', delPos);
-        if (error) return window.UI.toast(window.SupaClient.formatError(error), 'error');
-        window.UI.toast('Position removed.', 'success');
-        await loadElections();
+        try {
+          await deleteDoc(doc(db, 'election_positions', delPos));
+          window.UI.toast('Position removed.', 'success');
+          await loadElections();
+        } catch (err) {
+          window.UI.toast(window.UI.formatError(err), 'error');
+        }
       }
     });
 

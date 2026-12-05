@@ -125,7 +125,7 @@
               <input id="cand-photo-url" type="hidden" />
               <div class="flex items-center gap-2 mt-1">
                 <img id="cand-photo-preview" src="./assets/avatar-placeholder.svg" alt="Preview" class="candidate-thumb" />
-                <span class="form-hint" id="cand-photo-hint">Stored in Supabase Storage bucket (voting-media).</span>
+                <span class="form-hint" id="cand-photo-hint">Stored in Firebase Storage.</span>
               </div>
             </div>
             <div class="form-group full-width">
@@ -150,12 +150,9 @@
     </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./js/config.js"></script>
-  <script src="./js/supabase-client.js"></script>
   <script src="./js/i18n.js"></script>
-  <script src="./js/auth.js"></script>
   <script src="./js/ui.js"></script>
-  <script src="./js/pages/candidates.js"></script>
+  <script type="module" src="./js/auth.js"></script>
+  <script type="module" src="./js/pages/candidates.js"></script>
 </body>
 </html>

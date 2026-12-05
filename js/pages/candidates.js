@@ -1,7 +1,25 @@
 /**
  * CivicVote — Candidates & Photo Upload Management Controller
  * File: js/pages/candidates.js
+ * Backend: Firebase Firestore & Storage
  */
+import { db, storage } from '../firebase-config.js';
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  query,
+  updateDoc,
+  where
+} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import {
+  getDownloadURL,
+  ref,
+  uploadBytes
+} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js';
+
 (function () {
   'use strict';
 
@@ -12,33 +30,32 @@
 
   async function loadElectionsForOrg() {
     if (!ctxRef?.activeOrgId) return;
-    const sb = window.SupaClient.requireClient();
     const sel = document.getElementById('cand-election-select');
 
-    const { data, error } = await sb
-      .from('elections')
-      .select('*')
-      .eq('organization_id', ctxRef.activeOrgId)
-      .order('created_at', { ascending: false });
-    if (error) {
-      window.UI.toast(window.SupaClient.formatError(error), 'error');
-      return;
+    try {
+      const snap = await getDocs(
+        query(collection(db, 'elections'), where('organization_id', '==', ctxRef.activeOrgId))
+      );
+      elections = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+
+      if (elections.length === 0) {
+        sel.innerHTML = '<option value="">No elections found — create one first</option>';
+        positions = [];
+        candidates = [];
+        renderCandidates();
+        return;
+      }
+
+      sel.innerHTML = elections
+        .map((e) => `<option value="${window.UI.esc(e.id)}">${window.UI.esc(e.title)} (${window.UI.esc(e.status)})</option>`)
+        .join('');
+
+      await loadPositionsAndCandidates();
+    } catch (err) {
+      window.UI.toast(window.UI.formatError(err), 'error');
     }
-
-    elections = data || [];
-    if (elections.length === 0) {
-      sel.innerHTML = '<option value="">No elections found — create one first</option>';
-      positions = [];
-      candidates = [];
-      renderCandidates();
-      return;
-    }
-
-    sel.innerHTML = elections
-      .map((e) => `<option value="${window.UI.esc(e.id)}">${window.UI.esc(e.title)} (${window.UI.esc(e.status)})</option>`)
-      .join('');
-
-    await loadPositionsAndCandidates();
   }
 
   async function loadPositionsAndCandidates() {
@@ -60,30 +77,38 @@
       addBtn.disabled = false;
     }
 
-    const sb = window.SupaClient.requireClient();
-    const [{ data: posData, error: posErr }, { data: candData, error: candErr }] = await Promise.all([
-      sb.from('election_positions').select('*').eq('election_id', electionId).order('display_order', { ascending: true }),
-      sb.from('candidates').select('*, election_positions(title)').eq('election_id', electionId).order('display_order', { ascending: true })
-    ]);
+    try {
+      const [posSnap, candSnap] = await Promise.all([
+        getDocs(query(collection(db, 'election_positions'), where('election_id', '==', electionId))),
+        getDocs(query(collection(db, 'candidates'), where('election_id', '==', electionId)))
+      ]);
 
-    if (posErr || candErr) {
-      window.UI.toast(window.SupaClient.formatError(posErr || candErr), 'error');
-      return;
+      positions = posSnap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (a.display_order || 0) - (b.display_order || 0));
+
+      const posMap = new Map(positions.map((p) => [p.id, p]));
+      candidates = candSnap.docs
+        .map((d) => {
+          const data = { id: d.id, ...d.data() };
+          data.election_positions = posMap.get(data.position_id) || null;
+          return data;
+        })
+        .sort((a, b) => (a.display_order || 0) - (b.display_order || 0));
+
+      const posFilter = document.getElementById('cand-position-filter');
+      posFilter.innerHTML = '<option value="">All Positions</option>' +
+        positions.map((p) => `<option value="${window.UI.esc(p.id)}">${window.UI.esc(p.title)}</option>`).join('');
+
+      const modalPosSel = document.getElementById('cand-position-id');
+      modalPosSel.innerHTML = positions.length
+        ? positions.map((p) => `<option value="${window.UI.esc(p.id)}">${window.UI.esc(p.title)}</option>`).join('')
+        : '<option value="">No positions defined for this election</option>';
+
+      renderCandidates();
+    } catch (err) {
+      window.UI.toast(window.UI.formatError(err), 'error');
     }
-
-    positions = posData || [];
-    candidates = candData || [];
-
-    const posFilter = document.getElementById('cand-position-filter');
-    posFilter.innerHTML = '<option value="">All Positions</option>' +
-      positions.map((p) => `<option value="${window.UI.esc(p.id)}">${window.UI.esc(p.title)}</option>`).join('');
-
-    const modalPosSel = document.getElementById('cand-position-id');
-    modalPosSel.innerHTML = positions.length
-      ? positions.map((p) => `<option value="${window.UI.esc(p.id)}">${window.UI.esc(p.title)}</option>`).join('')
-      : '<option value="">No positions defined for this election</option>';
-
-    renderCandidates();
   }
 
   function renderCandidates() {
@@ -117,7 +142,7 @@
           </td>
           <td>${window.UI.esc(c.election_positions?.title || '—')}</td>
           <td>${c.display_order}</td>
-          <td>${c.is_active ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-neutral">Inactive</span>'}</td>
+          <td>${c.is_active !== false ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-neutral">Inactive</span>'}</td>
           <td>
             <div class="flex gap-1">
               <button type="button" class="btn btn-secondary btn-sm" data-edit-cand="${window.UI.esc(c.id)}" ${canEdit ? '' : 'disabled'}>Edit</button>
@@ -139,7 +164,7 @@
     document.getElementById('cand-name').value = cand?.full_name || '';
     document.getElementById('cand-name-gu').value = cand?.full_name_gu || '';
     document.getElementById('cand-order').value = cand?.display_order || (candidates.length + 1);
-    document.getElementById('cand-active').value = cand ? String(cand.is_active) : 'true';
+    document.getElementById('cand-active').value = cand ? String(cand.is_active !== false) : 'true';
     document.getElementById('cand-bio').value = cand?.bio || '';
     document.getElementById('cand-bio-gu').value = cand?.bio_gu || '';
     document.getElementById('cand-manifesto').value = cand?.manifesto || '';
@@ -160,19 +185,11 @@
       throw new Error('Photograph must be 2 MB or smaller.');
     }
 
-    const sb = window.SupaClient.requireClient();
-    const bucket = window.SupaClient.getConfig().STORAGE_BUCKET || 'voting-media';
     const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
-    const filePath = `${ctxRef.activeOrgId}/${crypto.randomUUID()}.${ext}`;
-
-    const { error: uploadErr } = await sb.storage.from(bucket).upload(filePath, file, {
-      cacheControl: '3600',
-      upsert: false
-    });
-    if (uploadErr) throw uploadErr;
-
-    const { data: pubData } = sb.storage.from(bucket).getPublicUrl(filePath);
-    return pubData.publicUrl;
+    const filePath = `candidates/${ctxRef.activeOrgId}/${crypto.randomUUID()}.${ext}`;
+    const storageRef = ref(storage, filePath);
+    await uploadBytes(storageRef, file);
+    return getDownloadURL(storageRef);
   }
 
   async function saveCandidate(e) {
@@ -181,7 +198,6 @@
     btn.disabled = true;
 
     try {
-      const sb = window.SupaClient.requireClient();
       const electionId = document.getElementById('cand-election-select').value;
       const candId = document.getElementById('cand-id').value;
       const photoUrl = await uploadPhotoIfSelected();
@@ -197,37 +213,23 @@
         photo_url: photoUrl,
         bio: document.getElementById('cand-bio').value.trim() || null,
         bio_gu: document.getElementById('cand-bio-gu').value.trim() || null,
-        manifesto: document.getElementById('cand-manifesto').value.trim() || null
+        manifesto: document.getElementById('cand-manifesto').value.trim() || null,
+        updated_at: new Date().toISOString()
       };
 
       if (candId) {
-        const { error } = await sb.from('candidates').update(payload).eq('id', candId);
-        if (error) throw error;
-        await sb.rpc('write_audit_log', {
-          p_org_id: ctxRef.activeOrgId,
-          p_action: 'CANDIDATE_UPDATED',
-          p_entity_type: 'candidates',
-          p_entity_id: candId,
-          p_details: { name: payload.full_name }
-        });
+        await updateDoc(doc(db, 'candidates', candId), payload);
         window.UI.toast('Candidate updated.', 'success');
       } else {
-        const { data: created, error } = await sb.from('candidates').insert(payload).select().single();
-        if (error) throw error;
-        await sb.rpc('write_audit_log', {
-          p_org_id: ctxRef.activeOrgId,
-          p_action: 'CANDIDATE_ADDED',
-          p_entity_type: 'candidates',
-          p_entity_id: created.id,
-          p_details: { name: payload.full_name, election_id: electionId }
-        });
+        payload.created_at = new Date().toISOString();
+        await addDoc(collection(db, 'candidates'), payload);
         window.UI.toast('Candidate added.', 'success');
       }
 
       window.UI.closeModal('candidate-modal');
       await loadPositionsAndCandidates();
     } catch (err) {
-      window.UI.toast(window.SupaClient.formatError(err), 'error');
+      window.UI.toast(window.UI.formatError(err), 'error');
     } finally {
       btn.disabled = false;
     }
@@ -269,20 +271,12 @@
       const delId = e.target.dataset.delCand;
       if (delId) {
         if (!confirm('Remove this candidate?')) return;
-        const sb = window.SupaClient.requireClient();
         try {
-          const { error } = await sb.from('candidates').delete().eq('id', delId);
-          if (error) throw error;
-          await sb.rpc('write_audit_log', {
-            p_org_id: ctxRef.activeOrgId,
-            p_action: 'CANDIDATE_REMOVED',
-            p_entity_type: 'candidates',
-            p_entity_id: delId
-          });
+          await deleteDoc(doc(db, 'candidates', delId));
           window.UI.toast('Candidate removed.', 'success');
           await loadPositionsAndCandidates();
         } catch (err) {
-          window.UI.toast(window.SupaClient.formatError(err), 'error');
+          window.UI.toast(window.UI.formatError(err), 'error');
         }
       }
     });

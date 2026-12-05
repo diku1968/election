@@ -1,7 +1,20 @@
 /**
  * CivicVote — Voter Registry, CSV Import & Election Eligibility Controller
  * File: js/pages/voters.js
+ * Backend: Firebase Firestore
  */
+import { db } from '../firebase-config.js';
+import {
+  addDoc,
+  collection,
+  doc,
+  getDocs,
+  query,
+  setDoc,
+  updateDoc,
+  where
+} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+
 (function () {
   'use strict';
 
@@ -11,26 +24,36 @@
   let electionEligibilityMap = new Map();
   let entitlementsMap = new Map();
   let parsedCsvRows = [];
+  let hasInitializedElectionSelect = false;
 
   async function loadPageData() {
     if (!ctxRef?.activeOrgId) return;
-    const sb = window.SupaClient.requireClient();
 
     try {
-      const [{ data: vData, error: vErr }, { data: eData, error: eErr }] = await Promise.all([
-        sb.from('voters').select('*').eq('organization_id', ctxRef.activeOrgId).order('member_id', { ascending: true }),
-        sb.from('elections').select('*').eq('organization_id', ctxRef.activeOrgId).order('created_at', { ascending: false })
+      const [vSnap, eSnap] = await Promise.all([
+        getDocs(query(collection(db, 'voters'), where('organization_id', '==', ctxRef.activeOrgId))),
+        getDocs(query(collection(db, 'elections'), where('organization_id', '==', ctxRef.activeOrgId)))
       ]);
-      if (vErr) throw vErr;
-      if (eErr) throw eErr;
 
-      votersList = vData || [];
-      electionsList = eData || [];
+      votersList = vSnap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (a.member_id || '').localeCompare(b.member_id || ''));
+      electionsList = eSnap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
 
       const elSelect = document.getElementById('voter-election-select');
-      const prevEl = elSelect.value;
+      let selectedEl = elSelect.value;
+      if (!hasInitializedElectionSelect && !selectedEl && electionsList.length > 0) {
+        const defaultEl =
+          electionsList.find((e) => e.status === 'active') ||
+          electionsList.find((e) => e.status === 'scheduled') ||
+          electionsList[0];
+        selectedEl = defaultEl?.id || '';
+        hasInitializedElectionSelect = true;
+      }
       elSelect.innerHTML = '<option value="">All Organization Voters</option>' +
-        electionsList.map((e) => `<option value="${window.UI.esc(e.id)}" ${e.id === prevEl ? 'selected' : ''}>${window.UI.esc(e.title)} (${window.UI.esc(e.status)})</option>`).join('');
+        electionsList.map((e) => `<option value="${window.UI.esc(e.id)}" ${e.id === selectedEl ? 'selected' : ''}>${window.UI.esc(e.title)} (${window.UI.esc(e.status)})</option>`).join('');
 
       const csvElSelect = document.getElementById('csv-assign-election');
       csvElSelect.innerHTML = '<option value="">Do not assign to an election yet</option>' +
@@ -39,7 +62,7 @@
 
       await loadElectionEligibility();
     } catch (err) {
-      window.UI.toast(window.SupaClient.formatError(err), 'error');
+      window.UI.toast(window.UI.formatError(err), 'error');
     }
   }
 
@@ -51,13 +74,22 @@
 
     if (electionId) {
       assignAllBtn.classList.remove('hidden');
-      const sb = window.SupaClient.requireClient();
-      const [{ data: evData }, { data: entData }] = await Promise.all([
-        sb.from('election_voters').select('*').eq('election_id', electionId),
-        sb.from('voting_entitlements').select('voter_id, has_voted, consumed_at').eq('election_id', electionId)
-      ]);
-      (evData || []).forEach((r) => electionEligibilityMap.set(r.voter_id, r));
-      (entData || []).forEach((r) => entitlementsMap.set(r.voter_id, r));
+      try {
+        const [evSnap, entSnap] = await Promise.all([
+          getDocs(query(collection(db, 'election_voters'), where('election_id', '==', electionId))),
+          getDocs(query(collection(db, 'voting_entitlements'), where('election_id', '==', electionId)))
+        ]);
+        evSnap.docs.forEach((d) => {
+          const r = d.data();
+          electionEligibilityMap.set(r.voter_id, r);
+        });
+        entSnap.docs.forEach((d) => {
+          const r = d.data();
+          entitlementsMap.set(r.voter_id, r);
+        });
+      } catch (err) {
+        window.UI.toast(window.UI.formatError(err), 'error');
+      }
     } else {
       assignAllBtn.classList.add('hidden');
     }
@@ -72,9 +104,9 @@
 
     const filtered = votersList.filter((v) =>
       !q ||
-      v.member_id.toLowerCase().includes(q) ||
-      v.full_name.toLowerCase().includes(q) ||
-      v.mobile_number.includes(q)
+      (v.member_id || '').toLowerCase().includes(q) ||
+      (v.full_name || '').toLowerCase().includes(q) ||
+      (v.mobile_number || '').includes(q)
     );
 
     document.getElementById('voters-count-label').textContent = `${filtered.length} voter(s)`;
@@ -89,6 +121,7 @@
         const ev = electionEligibilityMap.get(v.id);
         const ent = entitlementsMap.get(v.id);
         const isAssigned = Boolean(ev && ev.is_eligible);
+        const isActive = v.is_active !== false;
 
         let eligCell = '<span class="text-muted">Select an election above</span>';
         let entCell = '<span class="text-muted">—</span>';
@@ -113,14 +146,14 @@
               ${v.email ? `<div class="text-muted" style="font-size:0.78rem;">${window.UI.esc(v.email)}</div>` : ''}
             </td>
             <td class="mono">${window.UI.esc(v.mobile_number)}</td>
-            <td>${v.is_active ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-danger">Inactive</span>'}</td>
+            <td>${isActive ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-danger">Inactive</span>'}</td>
             <td>${eligCell}</td>
             <td>${entCell}</td>
             <td>
               <div class="flex gap-1 flex-wrap">
                 <button type="button" class="btn btn-secondary btn-sm" data-edit-voter="${window.UI.esc(v.id)}">Edit</button>
-                <button type="button" class="btn btn-sm ${v.is_active ? 'btn-outline-danger' : 'btn-success'}" data-toggle-voter="${window.UI.esc(v.id)}" data-next="${!v.is_active}">
-                  ${v.is_active ? 'Deactivate' : 'Activate'}
+                <button type="button" class="btn btn-sm ${isActive ? 'btn-outline-danger' : 'btn-success'}" data-toggle-voter="${window.UI.esc(v.id)}" data-next="${!isActive}">
+                  ${isActive ? 'Deactivate' : 'Activate'}
                 </button>
                 ${electionId && !ent?.has_voted ? `
                   <button type="button" class="btn btn-sm ${isAssigned ? 'btn-outline-danger' : 'btn-primary'}" data-assign-voter="${window.UI.esc(v.id)}" data-assign-next="${!isAssigned}">
@@ -143,16 +176,23 @@
     document.getElementById('v-mobile').value = voter?.mobile_number || '';
     document.getElementById('v-email').value = voter?.email || '';
     document.getElementById('v-pin').value = '';
-    document.getElementById('v-active').value = voter ? String(voter.is_active) : 'true';
+    document.getElementById('v-active').value = voter ? String(voter.is_active !== false) : 'true';
     document.getElementById('voter-modal-title').textContent = voter ? 'Edit Voter' : 'Add Voter';
     window.UI.openModal('voter-modal');
   }
 
+  async function sha256Hex(text) {
+    const data = new TextEncoder().encode(String(text));
+    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(hashBuffer))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+
   async function saveVoter(e) {
     e.preventDefault();
-    const sb = window.SupaClient.requireClient();
     const id = document.getElementById('v-id').value;
-    const pin = document.getElementById('v-pin').value.trim();
+    const pinVal = document.getElementById('v-pin').value.trim();
 
     const payload = {
       organization_id: ctxRef.activeOrgId,
@@ -160,39 +200,28 @@
       full_name: document.getElementById('v-full-name').value.trim(),
       mobile_number: document.getElementById('v-mobile').value.trim(),
       email: document.getElementById('v-email').value.trim() || null,
-      is_active: document.getElementById('v-active').value === 'true'
+      is_active: document.getElementById('v-active').value === 'true',
+      updated_at: new Date().toISOString()
     };
 
     try {
-      let targetVoterId = id;
+      if (pinVal) {
+        payload.pin_hash = await sha256Hex(pinVal);
+      }
+
       if (id) {
-        const { error } = await sb.from('voters').update(payload).eq('id', id);
-        if (error) throw error;
+        await updateDoc(doc(db, 'voters', id), payload);
       } else {
-        payload.created_by = ctxRef.user.id;
-        const { data: created, error } = await sb.from('voters').insert(payload).select().single();
-        if (error) throw error;
-        targetVoterId = created.id;
+        payload.created_by = ctxRef.user.uid;
+        payload.created_at = new Date().toISOString();
+        await addDoc(collection(db, 'voters'), payload);
       }
-
-      if (pin) {
-        const { error: pinErr } = await sb.rpc('set_voter_pin', { p_voter_id: targetVoterId, p_pin: pin });
-        if (pinErr) throw pinErr;
-      }
-
-      await sb.rpc('write_audit_log', {
-        p_org_id: ctxRef.activeOrgId,
-        p_action: id ? 'VOTER_UPDATED' : 'VOTER_ADDED',
-        p_entity_type: 'voters',
-        p_entity_id: targetVoterId,
-        p_details: { member_id: payload.member_id }
-      });
 
       window.UI.toast(id ? 'Voter updated.' : 'Voter added.', 'success');
       window.UI.closeModal('voter-modal');
       await loadPageData();
     } catch (err) {
-      window.UI.toast(window.SupaClient.formatError(err), 'error');
+      window.UI.toast(window.UI.formatError(err), 'error');
     }
   }
 
@@ -207,27 +236,73 @@
     btn.disabled = true;
 
     try {
-      const sb = window.SupaClient.requireClient();
       const electionId = document.getElementById('csv-assign-election').value || null;
-      const mapped = parsedCsvRows.map((r) => ({
-        member_id: r.member_id || r.memberid || r.id || '',
-        full_name: r.full_name || r.name || '',
-        mobile_number: r.mobile_number || r.mobile || r.phone || '',
-        email: r.email || '',
-        pin: r.pin || '',
-        is_active: r.is_active === '' || r.is_active === undefined ? true : String(r.is_active).toLowerCase() !== 'false'
-      }));
+      const existingByMember = new Map(votersList.map((v) => [(v.member_id || '').toUpperCase(), v]));
+      let insertedCount = 0;
+      let updatedCount = 0;
+      let errorCount = 0;
 
-      const { data, error } = await sb.rpc('bulk_upsert_voters', {
-        p_org_id: ctxRef.activeOrgId,
-        p_voters: mapped,
-        p_election_id: electionId
-      });
-      if (error) throw error;
+      for (const r of parsedCsvRows) {
+        const memberId = (r.member_id || r.memberid || r.id || '').trim().toUpperCase();
+        const fullName = (r.full_name || r.name || '').trim();
+        const mobileNumber = (r.mobile_number || r.mobile || r.phone || '').trim();
+        const pinVal = (r.pin || '').trim();
+        if (!memberId || !fullName || !mobileNumber) {
+          errorCount += 1;
+          continue;
+        }
+
+        const isActive =
+          r.is_active === '' || r.is_active === undefined
+            ? true
+            : String(r.is_active).toLowerCase() !== 'false';
+
+        const existing = existingByMember.get(memberId);
+        let voterId = existing?.id || null;
+        const pinHash = pinVal ? await sha256Hex(pinVal) : null;
+
+        if (existing) {
+          const updatePayload = {
+            full_name: fullName,
+            mobile_number: mobileNumber,
+            email: (r.email || '').trim() || null,
+            is_active: isActive,
+            updated_at: new Date().toISOString()
+          };
+          if (pinHash) updatePayload.pin_hash = pinHash;
+          await updateDoc(doc(db, 'voters', existing.id), updatePayload);
+          updatedCount += 1;
+        } else {
+          const createPayload = {
+            organization_id: ctxRef.activeOrgId,
+            member_id: memberId,
+            full_name: fullName,
+            mobile_number: mobileNumber,
+            email: (r.email || '').trim() || null,
+            is_active: isActive,
+            created_by: ctxRef.user.uid,
+            created_at: new Date().toISOString()
+          };
+          if (pinHash) createPayload.pin_hash = pinHash;
+          const created = await addDoc(collection(db, 'voters'), createPayload);
+          voterId = created.id;
+          insertedCount += 1;
+        }
+
+        if (electionId && isActive && voterId) {
+          await setDoc(doc(db, 'election_voters', `${electionId}_${voterId}`), {
+            election_id: electionId,
+            organization_id: ctxRef.activeOrgId,
+            voter_id: voterId,
+            is_eligible: true,
+            assigned_by: ctxRef.user.uid
+          });
+        }
+      }
 
       window.UI.toast(
-        `CSV Import complete: ${data.inserted_count} added, ${data.updated_count} updated, ${data.error_count} skipped.`,
-        data.error_count > 0 ? 'warning' : 'success'
+        `CSV Import complete: ${insertedCount} added, ${updatedCount} updated, ${errorCount} skipped.`,
+        errorCount > 0 ? 'warning' : 'success'
       );
       window.UI.closeModal('csv-modal');
       document.getElementById('csv-import-form').reset();
@@ -235,7 +310,7 @@
       parsedCsvRows = [];
       await loadPageData();
     } catch (err) {
-      window.UI.toast(window.SupaClient.formatError(err), 'error');
+      window.UI.toast(window.UI.formatError(err), 'error');
     } finally {
       btn.disabled = false;
     }
@@ -285,50 +360,60 @@
       const electionId = document.getElementById('voter-election-select').value;
       if (!electionId) return;
       if (!confirm('Assign all active organization voters as eligible for this election?')) return;
-      const sb = window.SupaClient.requireClient();
       try {
-        const { data, error } = await sb.rpc('assign_all_active_voters_to_election', { p_election_id: electionId });
-        if (error) throw error;
-        window.UI.toast(`Assigned ${data} active voters to the election.`, 'success');
+        const activeVoters = votersList.filter((v) => v.is_active !== false);
+        await Promise.all(
+          activeVoters.map((v) =>
+            setDoc(doc(db, 'election_voters', `${electionId}_${v.id}`), {
+              election_id: electionId,
+              organization_id: ctxRef.activeOrgId,
+              voter_id: v.id,
+              is_eligible: true,
+              assigned_by: ctxRef.user.uid
+            })
+          )
+        );
+        window.UI.toast(`Assigned ${activeVoters.length} active voters to the election.`, 'success');
         await loadElectionEligibility();
       } catch (err) {
-        window.UI.toast(window.SupaClient.formatError(err), 'error');
+        window.UI.toast(window.UI.formatError(err), 'error');
       }
     });
 
     document.getElementById('voters-tbody').addEventListener('click', async (e) => {
-      const sb = window.SupaClient.requireClient();
-      const editId = e.target.dataset.editVoter;
-      if (editId) {
-        const voter = votersList.find((v) => v.id === editId);
-        if (voter) openVoterModal(voter);
-        return;
-      }
+      try {
+        const editId = e.target.dataset.editVoter;
+        if (editId) {
+          const voter = votersList.find((v) => v.id === editId);
+          if (voter) openVoterModal(voter);
+          return;
+        }
 
-      const toggleId = e.target.dataset.toggleVoter;
-      if (toggleId) {
-        const next = e.target.dataset.next === 'true';
-        const { error } = await sb.from('voters').update({ is_active: next }).eq('id', toggleId);
-        if (error) return window.UI.toast(window.SupaClient.formatError(error), 'error');
-        window.UI.toast(`Voter ${next ? 'activated' : 'deactivated'}.`, 'success');
-        await loadPageData();
-        return;
-      }
+        const toggleId = e.target.dataset.toggleVoter;
+        if (toggleId) {
+          const next = e.target.dataset.next === 'true';
+          await updateDoc(doc(db, 'voters', toggleId), { is_active: next });
+          window.UI.toast(`Voter ${next ? 'activated' : 'deactivated'}.`, 'success');
+          await loadPageData();
+          return;
+        }
 
-      const assignVoterId = e.target.dataset.assignVoter;
-      if (assignVoterId) {
-        const electionId = document.getElementById('voter-election-select').value;
-        const assignNext = e.target.dataset.assignNext === 'true';
-        const { error } = await sb.from('election_voters').upsert({
-          election_id: electionId,
-          organization_id: ctxRef.activeOrgId,
-          voter_id: assignVoterId,
-          is_eligible: assignNext,
-          assigned_by: ctxRef.user.id
-        }, { onConflict: 'election_id,voter_id' });
-        if (error) return window.UI.toast(window.SupaClient.formatError(error), 'error');
-        window.UI.toast(assignNext ? 'Voter assigned to election.' : 'Voter unassigned from election.', 'success');
-        await loadElectionEligibility();
+        const assignVoterId = e.target.dataset.assignVoter;
+        if (assignVoterId) {
+          const electionId = document.getElementById('voter-election-select').value;
+          const assignNext = e.target.dataset.assignNext === 'true';
+          await setDoc(doc(db, 'election_voters', `${electionId}_${assignVoterId}`), {
+            election_id: electionId,
+            organization_id: ctxRef.activeOrgId,
+            voter_id: assignVoterId,
+            is_eligible: assignNext,
+            assigned_by: ctxRef.user.uid
+          });
+          window.UI.toast(assignNext ? 'Voter assigned to election.' : 'Voter unassigned from election.', 'success');
+          await loadElectionEligibility();
+        }
+      } catch (err) {
+        window.UI.toast(window.UI.formatError(err), 'error');
       }
     });
 

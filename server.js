@@ -12,7 +12,7 @@ const BLOCKED_PREFIXES = [
   '/package-lock.json',
   '/metadata.json',
   '/node_modules',
-  '/sql',
+  '/firestore.rules',
   '/Election.zip',
   '/.env'
 ];

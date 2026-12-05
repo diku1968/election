@@ -40,12 +40,35 @@
     }, duration);
   }
 
-  // Firebase migration: old Supabase setup banner removed.
+  // Setup banner slot placeholder
   function renderSetupBanner(slotId = 'setup-banner-slot') {
     const slot = document.getElementById(slotId);
     if (!slot) return;
 
     slot.innerHTML = '';
+  }
+
+  function formatError(err) {
+    if (!err) return 'Unknown error';
+    const msg = err.message || err.error_description || String(err);
+    const map = {
+      VOTER_NOT_FOUND_OR_INACTIVE: 'Member ID not found or inactive in the selected organization.',
+      VERIFICATION_FAILED: 'Identity verification failed. Check your Member ID and registered mobile number.',
+      INVALID_PIN: 'Invalid verification PIN.',
+      VOTER_PIN_NOT_CONFIGURED: 'Voter PIN is required by this organization but has not been set by an administrator.',
+      ALREADY_VOTED: 'Duplicate vote blocked: You have already voted in this election.',
+      ELECTION_CLOSED_OR_NOT_STARTED: 'This election is not currently open for voting.',
+      VOTER_NOT_ELIGIBLE: 'You are not assigned as an eligible voter for this election.',
+      RESULTS_HIDDEN_UNTIL_CLOSED: 'Results remain hidden until the election is officially closed.',
+      RESULTS_NOT_PUBLISHED: 'Results have not been published by the organization administrator yet.',
+      CANNOT_REMOVE_CANDIDATE_AFTER_START: 'Candidates cannot be removed after voting has started.',
+      INVALID_OR_EXPIRED_VOTER_SESSION: 'Your voter verification session has expired. Please verify your identity again.'
+    };
+
+    for (const [code, friendly] of Object.entries(map)) {
+      if (msg.includes(code)) return friendly;
+    }
+    return msg;
   }
 
   // Blocking notice
@@ -152,7 +175,23 @@
     const roleLabelEl = document.getElementById('sidebar-role-label');
 
     if (sidebar) {
-      const links = [];
+      const brandEl = sidebar.querySelector('.sidebar-brand');
+      if (brandEl) {
+        brandEl.style.cursor = 'pointer';
+        brandEl.title = 'Go to Main Screen';
+        brandEl.onclick = () => {
+          global.location.href = './index.html';
+        };
+      }
+
+      const links = [
+        { section: 'Main Portal' },
+        {
+          href: './index.html',
+          id: 'home',
+          key: 'nav_home'
+        }
+      ];
 
       if (ctx.isSuperAdmin) {
         links.push({ section: 'Platform Administration' });
@@ -240,6 +279,17 @@
           })
           .join('');
       }
+    }
+
+    const topbarActions = document.querySelector('.topbar-actions');
+    if (topbarActions && !document.getElementById('topbar-home-btn')) {
+      const homeLink = document.createElement('a');
+      homeLink.id = 'topbar-home-btn';
+      homeLink.href = './index.html';
+      homeLink.className = 'btn btn-secondary btn-sm';
+      homeLink.setAttribute('data-i18n', 'nav_home');
+      homeLink.textContent = global.I18n.t('nav_home');
+      topbarActions.insertBefore(homeLink, topbarActions.firstChild);
     }
 
     if (userNameEl) {
@@ -343,6 +393,7 @@
   global.UI = {
     esc,
     toast,
+    formatError,
     renderSetupBanner,
     showBlockingNotice,
     statusBadge,

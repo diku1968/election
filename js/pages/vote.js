@@ -1,13 +1,25 @@
 /**
  * CivicVote — Secure Anonymous Voting Portal Controller
  * File: js/pages/vote.js
+ * Backend: Firebase Firestore
  */
+import { db } from '../firebase-config.js';
+import {
+  addDoc,
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  setDoc,
+  where
+} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+
 (function () {
   'use strict';
 
   let voterSession = null;
   let currentBallot = null;
-  // Map<positionId, Set<candidateId>>
   let selectionsMap = new Map();
 
   function showVoteAlert(msg, type = 'danger') {
@@ -24,23 +36,49 @@
   async function loadEligibleElections() {
     showVoteAlert('');
     showView('view-elections-list');
-    const sb = window.SupaClient.requireClient();
     const grid = document.getElementById('eligible-elections-grid');
     grid.innerHTML = `<div class="card text-muted">${window.UI.esc(window.I18n.t('common_loading'))}</div>`;
 
     try {
-      const { data, error } = await sb.rpc('get_voter_eligible_elections', {
-        p_session_token: voterSession.session_token
-      });
-      if (error) throw error;
-
-      const v = data.voter;
-      document.getElementById('vb-voter-name').textContent = v.full_name;
-      document.getElementById('vb-member-id').textContent = v.member_id;
+      document.getElementById('vb-voter-name').textContent = voterSession.full_name || 'Verified Voter';
+      document.getElementById('vb-member-id').textContent = voterSession.member_id || '—';
       document.getElementById('vb-org-name').textContent =
-        window.I18n.getLang() === 'gu' && v.organization_name_gu ? v.organization_name_gu : v.organization_name;
+        window.I18n.getLang() === 'gu' && voterSession.organization_name_gu
+          ? voterSession.organization_name_gu
+          : voterSession.organization_name || '';
 
-      const elections = data.elections || [];
+      if (!voterSession.voter_id || !voterSession.organization_id) {
+        grid.innerHTML = '<div class="card text-muted">No verified voter session found.</div>';
+        return;
+      }
+
+      const [evSnap, entSnap, elSnap] = await Promise.all([
+        getDocs(query(collection(db, 'election_voters'), where('voter_id', '==', voterSession.voter_id))),
+        getDocs(query(collection(db, 'voting_entitlements'), where('voter_id', '==', voterSession.voter_id))),
+        getDocs(query(collection(db, 'elections'), where('organization_id', '==', voterSession.organization_id)))
+      ]);
+
+      const eligibleIds = new Set(
+        evSnap.docs.filter((d) => d.data().is_eligible).map((d) => d.data().election_id)
+      );
+      const entMap = new Map(entSnap.docs.map((d) => [d.data().election_id, d.data()]));
+      const now = Date.now();
+
+      const elections = elSnap.docs
+        .map((d) => {
+          const el = { id: d.id, ...d.data() };
+          const ent = entMap.get(el.id);
+          const startMs = el.start_at ? new Date(el.start_at).getTime() : 0;
+          const endMs = el.end_at ? new Date(el.end_at).getTime() : Infinity;
+          return {
+            ...el,
+            has_voted: Boolean(ent?.has_voted),
+            receipt_hash: ent?.receipt_hash || '',
+            is_open_now: el.status === 'active' && now >= startMs && now <= endMs
+          };
+        })
+        .filter((el) => eligibleIds.has(el.id));
+
       if (elections.length === 0) {
         grid.innerHTML = '<div class="card text-muted">You are not currently assigned to any active or upcoming elections.</div>';
         return;
@@ -99,26 +137,43 @@
         window.location.href = './login.html?tab=voter';
         return;
       }
-      showVoteAlert(window.SupaClient.formatError(err));
+      showVoteAlert(window.UI.formatError(err));
     }
   }
 
   async function openBallot(electionId) {
     showVoteAlert('');
-    const sb = window.SupaClient.requireClient();
     try {
-      const { data, error } = await sb.rpc('get_election_ballot_data', {
-        p_session_token: voterSession.session_token,
-        p_election_id: electionId
-      });
-      if (error) throw error;
+      const [elSnap, posSnap, candSnap] = await Promise.all([
+        getDoc(doc(db, 'elections', electionId)),
+        getDocs(query(collection(db, 'election_positions'), where('election_id', '==', electionId))),
+        getDocs(query(collection(db, 'candidates'), where('election_id', '==', electionId)))
+      ]);
 
-      currentBallot = data;
+      if (!elSnap.exists()) throw new Error('Election not found.');
+
+      const cands = candSnap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .filter((c) => c.is_active !== false)
+        .sort((a, b) => (a.display_order || 0) - (b.display_order || 0));
+
+      const positions = posSnap.docs
+        .map((d) => ({
+          id: d.id,
+          ...d.data(),
+          candidates: cands.filter((c) => c.position_id === d.id)
+        }))
+        .sort((a, b) => (a.display_order || 0) - (b.display_order || 0));
+
+      currentBallot = {
+        election: { id: elSnap.id, ...elSnap.data() },
+        positions
+      };
       selectionsMap = new Map();
       renderBallot();
       showView('view-ballot');
     } catch (err) {
-      showVoteAlert(window.SupaClient.formatError(err));
+      showVoteAlert(window.UI.formatError(err));
     }
   }
 
@@ -197,7 +252,6 @@
     if (!pos) return;
 
     if (el.voting_format === 'single_choice') {
-      // Only 1 candidate across the entire election
       const already = selectionsMap.get(posId)?.has(candId);
       selectionsMap.clear();
       if (!already) {
@@ -272,26 +326,50 @@
     });
 
     try {
-      const sb = window.SupaClient.requireClient();
-      const { data, error } = await sb.rpc('cast_anonymous_vote', {
-        p_session_token: voterSession.session_token,
-        p_election_id: currentBallot.election.id,
-        p_selections: flatSelections
+      const entDocRef = doc(
+        db,
+        'voting_entitlements',
+        `${currentBallot.election.id}_${voterSession.voter_id}`
+      );
+      const existingEnt = await getDoc(entDocRef);
+      if (existingEnt.exists() && existingEnt.data().has_voted) {
+        throw new Error('ALREADY_VOTED');
+      }
+
+      const receiptHash = `CV-${crypto.randomUUID().slice(0, 12).toUpperCase()}`;
+      const consumedAt = new Date().toISOString();
+
+      await addDoc(collection(db, 'anonymous_ballots'), {
+        election_id: currentBallot.election.id,
+        organization_id: currentBallot.election.organization_id,
+        selections: flatSelections,
+        submitted_at: consumedAt.slice(0, 16)
       });
-      if (error) throw error;
+
+      await setDoc(
+        entDocRef,
+        {
+          election_id: currentBallot.election.id,
+          organization_id: currentBallot.election.organization_id,
+          voter_id: voterSession.voter_id,
+          has_voted: true,
+          consumed_at: consumedAt,
+          receipt_hash: receiptHash
+        },
+        { merge: true }
+      );
 
       window.UI.closeModal('confirm-vote-modal');
-      // Clear ballot choices from memory immediately so they are never shown after submission
       selectionsMap.clear();
       currentBallot = null;
 
-      document.getElementById('receipt-hash-val').textContent = data.receipt_hash;
+      document.getElementById('receipt-hash-val').textContent = receiptHash;
       document.getElementById('receipt-time-val').textContent =
-        `Recorded at: ${window.UI.formatDateTime(data.consumed_at)}`;
+        `Recorded at: ${window.UI.formatDateTime(consumedAt)}`;
       showView('view-receipt');
     } catch (err) {
       window.UI.closeModal('confirm-vote-modal');
-      showVoteAlert(window.SupaClient.formatError(err));
+      showVoteAlert(window.UI.formatError(err));
     } finally {
       btn.disabled = false;
     }
@@ -305,11 +383,6 @@
     document.querySelectorAll('[data-close-modal]').forEach((b) => {
       b.addEventListener('click', () => window.UI.closeModal(b.dataset.closeModal));
     });
-
-    if (!window.SupaClient.isConfigured()) {
-      document.getElementById('voter-unauth-section').classList.remove('hidden');
-      return;
-    }
 
     voterSession = window.Auth.getVoterSession();
     if (!voterSession) {

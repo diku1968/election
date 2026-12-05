@@ -1,7 +1,16 @@
 /**
  * CivicVote — Participation Reports & Immutable Audit Logs Controller
  * File: js/pages/reports.js
+ * Backend: Firebase Firestore
  */
+import { db } from '../firebase-config.js';
+import {
+  collection,
+  getDocs,
+  query,
+  where
+} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+
 (function () {
   'use strict';
 
@@ -11,30 +20,32 @@
 
   async function loadReportsData() {
     if (!ctxRef?.activeOrgId && !ctxRef?.isSuperAdmin) return;
-    const sb = window.SupaClient.requireClient();
 
     try {
-      let elQuery = sb.from('elections').select('*').order('created_at', { ascending: false });
-      if (ctxRef.activeOrgId) {
-        elQuery = elQuery.eq('organization_id', ctxRef.activeOrgId);
-      }
+      const elQuery = ctxRef.activeOrgId
+        ? query(collection(db, 'elections'), where('organization_id', '==', ctxRef.activeOrgId))
+        : collection(db, 'elections');
+      const auditQuery = ctxRef.activeOrgId
+        ? query(collection(db, 'audit_logs'), where('organization_id', '==', ctxRef.activeOrgId))
+        : collection(db, 'audit_logs');
 
-      let auditQuery = sb.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(200);
-      if (ctxRef.activeOrgId && !ctxRef.isSuperAdmin) {
-        auditQuery = auditQuery.eq('organization_id', ctxRef.activeOrgId);
-      } else if (ctxRef.activeOrgId) {
-        auditQuery = auditQuery.eq('organization_id', ctxRef.activeOrgId);
-      }
+      const [elSnap, logSnap] = await Promise.all([
+        getDocs(elQuery),
+        getDocs(auditQuery).catch(() => ({ docs: [] }))
+      ]);
 
-      const [{ data: elections, error: elErr }, { data: logs, error: lErr }] = await Promise.all([elQuery, auditQuery]);
-      if (elErr) throw elErr;
-      if (lErr) throw lErr;
+      const elections = elSnap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
 
-      auditRows = logs || [];
+      auditRows = logSnap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))
+        .slice(0, 200);
       renderAuditTable();
 
       const sel = document.getElementById('rep-election-select');
-      if (!elections || elections.length === 0) {
+      if (elections.length === 0) {
         sel.innerHTML = '<option value="">No elections available</option>';
         turnoutRows = [];
         renderTurnoutTable();
@@ -47,31 +58,40 @@
 
       await loadTurnout(elections[0].id);
     } catch (err) {
-      window.UI.toast(window.SupaClient.formatError(err), 'error');
+      window.UI.toast(window.UI.formatError(err), 'error');
     }
   }
 
   async function loadTurnout(electionId) {
     if (!electionId) return;
-    const sb = window.SupaClient.requireClient();
     try {
-      const [{ data: stats }, { data: ents, error: entErr }] = await Promise.all([
-        sb.rpc('get_election_participation_stats', { p_election_id: electionId }),
-        sb.from('voting_entitlements')
-          .select('has_voted, consumed_at, receipt_hash, voters(member_id, full_name)')
-          .eq('election_id', electionId)
-          .order('has_voted', { ascending: false })
+      const [entSnap, voterSnap] = await Promise.all([
+        getDocs(query(collection(db, 'voting_entitlements'), where('election_id', '==', electionId))),
+        ctxRef.activeOrgId
+          ? getDocs(query(collection(db, 'voters'), where('organization_id', '==', ctxRef.activeOrgId)))
+          : getDocs(collection(db, 'voters'))
       ]);
-      if (entErr) throw entErr;
 
-      turnoutRows = ents || [];
-      if (stats) {
-        document.getElementById('rep-turnout-summary').textContent =
-          `${stats.total_votes_cast} / ${stats.total_eligible_voters} voted (${stats.voting_percentage}%)`;
-      }
+      const voterMap = new Map(voterSnap.docs.map((d) => [d.id, d.data()]));
+      turnoutRows = entSnap.docs
+        .map((d) => {
+          const data = d.data();
+          return {
+            ...data,
+            voters: voterMap.get(data.voter_id) || null
+          };
+        })
+        .sort((a, b) => Number(Boolean(b.has_voted)) - Number(Boolean(a.has_voted)));
+
+      const totalEligible = turnoutRows.length;
+      const totalCast = turnoutRows.filter((r) => r.has_voted).length;
+      const pct = totalEligible > 0 ? Math.round((totalCast / totalEligible) * 1000) / 10 : 0;
+      document.getElementById('rep-turnout-summary').textContent =
+        `${totalCast} / ${totalEligible} voted (${pct}%)`;
+
       renderTurnoutTable();
     } catch (err) {
-      window.UI.toast(window.SupaClient.formatError(err), 'error');
+      window.UI.toast(window.UI.formatError(err), 'error');
     }
   }
 
@@ -106,9 +126,9 @@
       .map((l) => `
         <tr>
           <td>${window.UI.esc(window.UI.formatDateTime(l.created_at))}</td>
-          <td><span class="badge badge-info">${window.UI.esc(l.action)}</span></td>
-          <td class="mono">${window.UI.esc(l.entity_type)}</td>
-          <td>${window.UI.esc(l.actor_role)}</td>
+          <td><span class="badge badge-info">${window.UI.esc(l.action || '')}</span></td>
+          <td class="mono">${window.UI.esc(l.entity_type || '')}</td>
+          <td>${window.UI.esc(l.actor_role || '')}</td>
           <td class="mono" style="font-size:0.78rem;">${window.UI.esc(JSON.stringify(l.details || {}))}</td>
         </tr>
       `)
